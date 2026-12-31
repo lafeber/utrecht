@@ -21,12 +21,24 @@ npm run dev        # http://localhost:8080
 | `src/state.js`  | The little state that modules share: mode, world origin, focus                          |
 | `src/world/`    | Streams 200 m tiles; `worker/` turns open data into geometry, away from the main thread |
 | `src/render/`   | Renderer, sky, sun, materials, loading of models and textures                           |
+| `scripts/city/` | Bakes the finished city: terrain, wharves, walls and a light version for the distance   |
 | `src/props/`    | Shapes of trees, lamps, posts and bikes                                                 |
 | `src/player/`   | Movement, input, handlebars                                                             |
 | `src/ui/`       | Map, places, street sign, credits                                                       |
 | `src/people.js` | Passers-by                                                                              |
 
 Coordinates: metres, x runs east, y up, z south, around an origin in the Dutch RD grid. `cls(x, z)` tells what is on the ground at half-metre precision.
+
+## The finished city
+
+The centre and the ring around it (3.4 by 2.8 km) are baked beforehand, with real heights, wharves, bridges you can pass under and passages through buildings. The workflow **City** fetches the open data, bakes it and puts the result on the branch `city`. `npm run dev` and `npm run build` copy that to `public/city`; `npm run city` fetches it again after a change. Everywhere else, and when that branch cannot be reached, tiles are made live in the browser, flat as before.
+
+Run the workflow by hand to refresh the data (Actions, City, Run workflow) and then build the site again. To work on the baker with data of your own:
+
+```sh
+node scripts/raw.mjs raw 682 2278 684 2280   # tile numbers: RD metres / 200
+node scripts/bake.mjs raw public/city
+```
 
 ## Adding a model or texture
 
@@ -37,13 +49,14 @@ Coordinates: metres, x runs east, y up, z south, around an origin in the Dutch R
 
 ## Test views
 
-Eight fixed spots, listed in `src/shots.json`, always look the same for the same code and map data. Open one with `/?shot=domplein`, or photograph them all with `npm run build && npm run shots` (needs Chrome). On every pull request a workflow puts them side by side with the previous version; the pictures live on the `test-views` branch.
+Nine fixed spots, listed in `src/shots.json`, always look the same for the same code and map data. Open one with `/?shot=domplein`, or photograph them all with `npm run build && npm run shots` (needs Chrome). On every pull request a workflow puts them side by side with the previous version; the pictures live on the `test-views` branch.
 
 ## Data
 
 - Ground, water, trees, lamp posts and bollards: BGT through PDOK, as it is today.
+- Heights of streets, wharves and bridges: AHN, half a metre fine, through PDOK.
 - Buildings: 3DBAG LoD 2.2. Build year and height choose the brick, windows and roof.
 - Street names and addresses: PDOK Locatieserver.
-- Invented: windows, doors, shops, people, parked bikes, tree shapes.
+- Invented: cellar doors, railings, windows, doors, shops, people, parked bikes, tree shapes.
 
 Who made what is in [CREDITS.md](CREDITS.md), and in the game under "All credits".
