@@ -5,7 +5,8 @@ import { random } from './seed.js';
 import { camera, renderer, scene, size } from './render/engine.js';
 import { setTime, sky } from './render/sky.js';
 import { aimSun } from './render/sun.js';
-import { draw } from './render/post.js';
+import { mats } from './render/materials/index.js';
+import { draw, quality } from './render/post.js';
 import { beyond } from './world/beyond.js';
 import { setRadius, stream, tiles } from './world/tiles.js';
 import { people } from './people.js';
@@ -34,12 +35,16 @@ export async function takeShot(name) {
     await new Promise(r => setTimeout(r, 200));
   }
   random.reset();
-  for (let i = 0; i < 240; i++) people(1 / 30);
+  for (let i = 0; i < (shot.off == 'people' ? 0 : 240); i++) people(1 / 30);
   scene.fog.near = radius > 2 ? 300 : 110;
   scene.fog.far = radius * 200 + (radius > 2 ? 250 : 90);
   sky.position.copy(camera.position);
   beyond.position.set(focus.x, -3.2, focus.z);
   aimSun(radius > 2 ? 800 : 300);
+  if (shot.off == 'pool') mats.pool.visible = false;
+  if (shot.off == 'beyond') beyond.visible = false;
+  if (shot.off == 'day') setTime(0);
+  if (shot.off == 'ao' || shot.off == 'bloom') quality[shot.off] = false;
   draw();
   document.body.dataset.shot = failed.length ? `failed: ${failed.length} tiles` : 'ready';
 }

@@ -12,7 +12,7 @@ main.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
 const joined = new THREE.WebGLRenderTarget(1, 1, HALF),
   occlusion = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.6, 1.1);
-const quality = { ao: !touch, bloom: !touch };
+export const quality = { ao: !touch, bloom: !touch };
 
 const vertexShader = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const DEPTH = `uniform sampler2D tDepth;uniform mat4 inv;uniform vec2 near;

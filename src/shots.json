@@ -1,10 +1,1 @@
-[
-  { "name": "domplein", "from": [136817, 455872, 1.7], "to": [136778, 455855, 36] },
-  { "name": "stadhuisbrug", "from": [136656, 455966, 1.7], "to": [136690, 455900, 11] },
-  { "name": "gaardbrug", "from": [136764, 455692, 1.7], "to": [136720, 455745, 1.7], "time": 1 },
-  { "name": "neude", "from": [136590, 456095, 1.7], "to": [136555, 456150, 8] },
-  { "name": "ledig-erf", "from": [136968, 454828, 1.7], "to": [136940, 454870, 4] },
-  { "name": "singel", "from": [137235, 455822, 1.7], "to": [137215, 455760, 3] },
-  { "name": "wilhelminapark", "from": [137966, 455490, 1.7], "to": [137930, 455400, 5] },
-  { "name": "vogelvlucht", "from": [136560, 455560, 170], "to": [136778, 455855, 20], "radius": 3 }
-]
+[{"name": "gaardbrug-ao", "from": [136764, 455692, 1.7], "to": [136720, 455745, 1.7], "time": 1, "off": "ao"}, {"name": "gaardbrug-bloom", "from": [136764, 455692, 1.7], "to": [136720, 455745, 1.7], "time": 1, "off": "bloom"}, {"name": "gaardbrug-pool", "from": [136764, 455692, 1.7], "to": [136720, 455745, 1.7], "time": 1, "off": "pool"}, {"name": "gaardbrug-beyond", "from": [136764, 455692, 1.7], "to": [136720, 455745, 1.7], "time": 1, "off": "beyond"}, {"name": "gaardbrug-day", "from": [136764, 455692, 1.7], "to": [136720, 455745, 1.7], "time": 1, "off": "day"}, {"name": "gaardbrug-people", "from": [136764, 455692, 1.7], "to": [136720, 455745, 1.7], "time": 1, "off": "people"}]
