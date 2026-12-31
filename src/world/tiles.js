@@ -131,21 +131,34 @@ function got(w, d) {
       I.setColorAt(i, col.setHSL((r * 3) % 1, 0.3, 0.75));
     }),
   );
-  Object.assign(t, { state: 'ok', group: g, ras: d.ras, map: miniTile(d.ras), n: d.count });
+  if (t.group) dispose(t.group); // a second try
+  const tries = (t.tries ?? 0) + 1;
+  Object.assign(t, {
+    state: 'ok',
+    // some layers did not arrive: show what there is and ask again later, a few times
+    missing: d.missing,
+    tries,
+    retry: d.missing && tries < 4 ? performance.now() + 10000 * tries : Infinity,
+    group: g,
+    ras: d.ras,
+    map: miniTile(d.ras),
+    n: d.count,
+  });
   place(t);
   scene.add(g);
 }
 export function place(t) {
   t.group?.position.set((t.tx + 0.5) * T - origin.x, 0, origin.y - (t.ty + 0.5) * T);
 }
+function dispose(group) {
+  scene.remove(group);
+  group.traverse(o => {
+    if (o.isInstancedMesh) o.dispose();
+    else if (o.isMesh) o.geometry.dispose();
+  });
+}
 function drop(t) {
-  if (t.group) {
-    scene.remove(t.group);
-    t.group.traverse(o => {
-      if (o.isInstancedMesh) o.dispose();
-      else if (o.isMesh) o.geometry.dispose();
-    });
-  }
+  if (t.group) dispose(t.group);
   tiles.delete(key(t.tx, t.ty));
 }
 export function stream() {
@@ -164,7 +177,7 @@ export function stream() {
   for (const [, a, b] of want) if (!tiles.has(key(a, b))) tiles.set(key(a, b), { tx: a, ty: b, state: 'queue' });
   for (const t of [...tiles.values()]) {
     if (Math.max(Math.abs(t.tx - cx), Math.abs(t.ty - cy)) > radius + 1) drop(t);
-    else if (t.state == 'error' && performance.now() > t.retry) t.state = 'queue';
+    else if (/ok|error/.test(t.state) && performance.now() > t.retry) t.state = 'queue';
   }
   for (const w of workers)
     if (!w.busy) {

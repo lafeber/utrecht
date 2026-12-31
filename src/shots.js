@@ -29,8 +29,8 @@ export async function takeShot(name) {
   for (;;) {
     stream();
     const all = [...tiles.values()];
-    failed = all.filter(t => t.state == 'error');
-    if (all.every(t => t.state == 'ok' || t.state == 'error')) break;
+    failed = all.filter(t => t.state == 'error' || t.missing);
+    if (all.every(t => (t.state == 'ok' && !(t.retry < Infinity)) || t.state == 'error')) break;
     await new Promise(r => setTimeout(r, 200));
   }
   random.reset();

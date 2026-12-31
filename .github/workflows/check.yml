@@ -24,35 +24,46 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
-      contents: write
-      pull-requests: write
-    concurrency: { group: shots, cancel-in-progress: false }
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [before, after]
     steps:
       - uses: actions/checkout@v4
-        with: { path: after }
-      - uses: actions/checkout@v4
-        with: { path: before, ref: '${{ github.event.pull_request.base.sha }}' }
+        with:
+          ref: ${{ matrix.side == 'before' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - name: Views of this branch
-        id: after
-        continue-on-error: true
-        working-directory: after
-        run: npm ci && npm run build && npm run shots
-      - name: Views before
-        continue-on-error: true
-        working-directory: before
-        run: test -f src/shots.json && npm ci && npm run build && npm run shots
-      - name: Side by side
-        working-directory: after
-        run: >
-          node scripts/compare-shots.mjs ../before/shots shots compare
-          https://raw.githubusercontent.com/${{ github.repository }}/test-views/pr-${{ github.event.number }}/${{ github.run_id }}
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build
+      - name: Photograph
+        id: shots
+        continue-on-error: ${{ matrix.side == 'before' }}
+        run: npm run shots
       - uses: actions/upload-artifact@v4
-        with: { name: test-views, path: after/shots }
+        if: always()
+        with: { name: 'views-${{ matrix.side }}', path: shots }
+
+  compare:
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    needs: shots
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency: { group: test-views, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { path: views }
+      - name: Side by side
+        run: >
+          node scripts/compare-shots.mjs views/views-before views/views-after compare
+          https://raw.githubusercontent.com/${{ github.repository }}/test-views/pr-${{ github.event.number }}/${{ github.run_id }}
       - name: Put them in the pull request
-        if: github.event.pull_request.head.repo.full_name == github.repository
-        working-directory: after
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.number }}
@@ -67,6 +78,3 @@ jobs:
           git -C ../views commit -qm "Test views for #$PR"
           git -C ../views push origin HEAD:refs/heads/test-views
           gh pr comment "$PR" --body-file compare/README.md --edit-last --create-if-none
-      - name: Fail if a view did not load
-        if: steps.after.outcome == 'failure'
-        run: exit 1
