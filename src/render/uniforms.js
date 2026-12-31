@@ -9,4 +9,14 @@ export const U = {
   photo: { value: null }, // the sky photo, what its brightest value stands for, and how far it is turned
   photoK: { value: new THREE.Vector2(0, 0) },
   sunD: { value: new THREE.Vector3(0, 1, 0) },
+  // water: level near the player, its colour, whether the eye is below it, and how wet the lens is
+  level: { value: -1e3 },
+  murk: { value: new THREE.Color(0.05, 0.07, 0.04) },
+  under: { value: 0 },
+  wet: { value: 0 },
+  waves: { value: null }, // height, foam, distance to the shore, whether there is water
+  window: { value: new THREE.Vector4(0, 0, 1, 0) }, // corner and size of the square of waves; w: in use
+  mirror: { value: null },
+  mirrorM: { value: new THREE.Matrix4() },
+  mirrorOn: { value: 0 },
 };

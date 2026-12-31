@@ -187,6 +187,15 @@ input:focus-visible {
   font-weight: 600;
   margin-top: 4px;
 }
+#bJump {
+  position: absolute;
+  left: 170px;
+  bottom: 40px;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  touch-action: none;
+}
 #toast {
   position: absolute;
   left: 50%;

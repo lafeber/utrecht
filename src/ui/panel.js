@@ -58,7 +58,7 @@ $('find').onsubmit = async e => {
 $('bPlaces').onclick = () => panel(true);
 $('bClose').onclick = () => panel(false);
 $('bBike').onclick = () => {
-  setBike(!P.bike);
+  if (!P.swim) setBike(!P.bike);
   $('c').focus();
 };
 $('bTime').onclick = () => {
