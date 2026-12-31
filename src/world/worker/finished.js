@@ -34,6 +34,7 @@ export async function finished(root, tx, ty) {
     posts: a.posts,
     shrubs: a.shrubs,
     bikes: a.bikes,
+    ladders: a.ladders,
   };
 }
 

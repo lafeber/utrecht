@@ -4,10 +4,10 @@ import { game } from '../state.js';
 import { setTime } from '../render/sky.js';
 import { bell } from '../audio.js';
 import { panel } from '../ui/panel.js';
-import { P, setBike } from './player.js';
+import { jump, P, setBike } from './player.js';
 
 export const keys = new Set(),
-  joy = { x: 0, y: 0 };
+  joy = { x: 0, y: 0, up: 0 };
 addEventListener('keydown', e => {
   if (e.target.tagName == 'INPUT') {
     if (e.code == 'Escape') panel(false);
@@ -17,14 +17,14 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (/Arrow|Space/.test(e.code)) e.preventDefault();
   if (e.repeat) return;
-  if (e.code == 'KeyB') setBike(!P.bike);
+  if (e.code == 'KeyB' && !P.swim) setBike(!P.bike);
   if (e.code == 'KeyT') setTime((game.tod + 1) % 3);
   if (e.code == 'KeyP') {
     document.exitPointerLock?.();
     panel(true);
   }
   if (e.code == 'Escape') panel(false);
-  if (e.code == 'Space') bell();
+  if (e.code == 'Space') P.bike ? bell() : jump();
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -56,6 +56,13 @@ addEventListener('pointerup', e => {
   if (drag?.id == e.pointerId) drag = null;
 });
 if (touch) {
+  const j = $('bJump');
+  j.hidden = false;
+  j.onpointerdown = () => {
+    joy.up = 1;
+    P.bike ? bell() : jump();
+  };
+  j.onpointerup = j.onpointercancel = j.onpointerleave = () => (joy.up = 0);
   const s = $('stick');
   s.hidden = false;
   const mv = e => {

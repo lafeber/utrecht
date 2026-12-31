@@ -4,6 +4,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { touch } from '../dom.js';
 import { camera, renderer, scene } from './engine.js';
+import { mirror, mirrored } from './mirror.js';
 import { U } from './uniforms.js';
 
 const HALF = { type: THREE.HalfFloatType };
@@ -12,7 +13,7 @@ main.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
 const joined = new THREE.WebGLRenderTarget(1, 1, HALF),
   occlusion = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.6, 1.1);
-const quality = { ao: !touch, bloom: !touch };
+const quality = { mirror: !touch, ao: !touch, bloom: !touch };
 
 const vertexShader = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const DEPTH = `uniform sampler2D tDepth;uniform mat4 inv;uniform vec2 near;
@@ -83,10 +84,24 @@ const eyeQuad = quad(
   }`,
 );
 const outQuad = quad(
-  { tScene: { value: joined.texture }, tEye: { value: null }, night: U.night },
-  `varying vec2 vUv;uniform sampler2D tScene,tEye;uniform float night;
+  {
+    tScene: { value: joined.texture },
+    tEye: { value: null },
+    night: U.night,
+    wet: U.wet,
+    under: U.under,
+    time: U.time,
+  },
+  `varying vec2 vUv;uniform sampler2D tScene,tEye;uniform float night,wet,under,time;
+  float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){
-    vec3 c=texture2D(tScene,vUv).rgb*texture2D(tEye,vec2(.5)).r;float lum=dot(c,vec3(.2126,.7152,.0722));
+    vec2 uv=vUv;
+    if(under>.5)uv+=vec2(sin(uv.y*9.+time*1.7),cos(uv.x*8.+time*1.3))*.0035*smoothstep(0.,.06,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
+    else if(wet>0.)for(int i=0;i<2;i++){ // drops on the lens, that run down and dry up
+      float n=i==0?5.:11.;vec2 g=vec2(uv.x*n*1.78,uv.y*n+time*(i==0?.22:.05)*(.4+h(vec2(floor(uv.x*n*1.78),7.)))),id=floor(g),q=fract(g)-.5;
+      float k=h(id+float(i)*17.),r=.27*h(id+3.)*step(.45,h(id+9.))*smoothstep(1.-wet,1.05-wet,k+.05);vec2 o=(q-(vec2(h(id+1.),h(id+2.))-.5)*.4)*vec2(1.,.75);
+      float d=length(o);if(d<r)uv-=o/r*pow(d/r,2.)*.045;}
+    vec3 c=texture2D(tScene,uv).rgb*texture2D(tEye,vec2(.5)).r;float lum=dot(c,vec3(.2126,.7152,.0722));
     c=mix(vec3(lum),c,1.14);c*=mix(1.,smoothstep(-.12,.5,lum)*1.12,.45*(1.-night));  // richer, deeper shade
     c*=mix(mix(vec3(.94,.98,1.07),vec3(1.03,1.,.96),smoothstep(0.,.5,lum)),vec3(1.),night); // cool shade, warm light
     c*=1.-.22*dot(vUv-.5,vUv-.5);
@@ -113,9 +128,11 @@ resize();
 
 /** Draws a frame; `dt` is the time since the last one, Infinity to let the eye adapt at once. */
 export function draw(dt = Infinity) {
+  mirror(quality.mirror);
   shared.near.value.set(camera.near, camera.far);
   renderer.setRenderTarget(main);
   renderer.render(scene, camera);
+  mirrored();
   if (quality.ao) {
     renderer.setRenderTarget(occlusion);
     aoQuad.render(renderer);
@@ -136,7 +153,7 @@ export function draw(dt = Infinity) {
 
 /** Gives up one costly effect; false when there is nothing left to give up. */
 export function simplify() {
-  const k = ['ao', 'bloom'].find(k => quality[k]);
+  const k = ['mirror', 'ao', 'bloom'].find(k => quality[k]);
   if (k) quality[k] = false;
   return !!k;
 }

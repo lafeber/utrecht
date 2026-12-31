@@ -42,3 +42,23 @@ export function carillon(dt) {
   const v = 0.07 * (1 - d / 320);
   [0, 4, 7, 12, 9, 7, 4, 2, 7, 0].forEach((n, i) => ding(392 * 2 ** (n / 12), i * 0.42, v, 3));
 }
+/** A body hits the water: noise that sinks in pitch, with a low thud under it. */
+export function plunge(speed) {
+  if (!ac) return;
+  const len = 0.5 + speed * 0.09,
+    b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate),
+    d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+  const s = ac.createBufferSource(),
+    f = ac.createBiquadFilter(),
+    g = ac.createGain(),
+    t = ac.currentTime;
+  s.buffer = b;
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(900 + speed * 500, t);
+  f.frequency.exponentialRampToValueAtTime(260, t + len);
+  g.gain.value = Math.min(0.5, 0.06 + speed * 0.05);
+  s.connect(f).connect(g).connect(ac.destination);
+  s.start();
+  ding(62, 0, Math.min(0.3, speed * 0.03), 0.5);
+}

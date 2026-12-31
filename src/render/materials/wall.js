@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { patch, std } from './patch.js';
+import { NET, patch, std } from './patch.js';
 // aU: along the wall and up from its foot. aP: type, height, seed.
 // Types: 0 quay in the water, 1 cellars on the wharf, 2 brick, 3 side of a bridge, 4 vault, 5 railing, 6 passage
 export const wall = patch(
@@ -37,6 +37,13 @@ export const wall = patch(
     }
     if(ty==4.)C*=.62;
     if(ty==6.)C=mix(vec3(.5,.45,.38),C,.25)*(.7+.4*fbm(q*.8));
+    // what the water does: a line of scum where it touches, and sunlight thrown up from it, most of all below bridges
+    float up=vL.y-uLevel;
+    if(up>-1.5&&up<5.){
+      C=mix(C,vec3(.42,.45,.36),smoothstep(.035,.0,abs(up-.012*sin(q.x*2.1+uTime*2.)))*smoothstep(.3,.6,vn(vec2(q.x*7.+uTime*.2,uTime*.3)))*.6);
+      vec2 cp=ty==4.?vL.xz*1.6:vec2(q.x*2.1,up*2.6);
+      gE+=C*uSunC*net(cp,uTime*.9)*(ty==4.?1.5:.5*smoothstep(1.9,.1,up))*smoothstep(-1.2,.0,up)*(1.-uNight)*smoothstep(.12,.03,px);
+    }
   }`,
-  { scans: true },
+  { scans: true, wet: true, head: NET },
 );

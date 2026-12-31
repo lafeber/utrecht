@@ -24,6 +24,7 @@ npm run dev        # http://localhost:8080
 | `scripts/city/` | Bakes the finished city: terrain, wharves, walls and a light version for the distance   |
 | `src/props/`    | Shapes of trees, lamps, posts and bikes                                                 |
 | `src/player/`   | Movement, input, handlebars                                                             |
+| `src/water/`    | Live waves around the player, splashes, sloops and ducks                                |
 | `src/ui/`       | Map, places, street sign, credits                                                       |
 | `src/people.js` | Passers-by                                                                              |
 
@@ -40,6 +41,10 @@ node scripts/raw.mjs raw 682 2278 684 2280   # tile numbers: RD metres / 200
 node scripts/bake.mjs raw public/city
 ```
 
+## Water
+
+Around the player lies a square of 32 by 32 m with live waves, in cells of 12.5 cm and steps of 1/60 s (`src/water/field.js`). `waterHeight(x, z, t)` gives the height anywhere; the picture, the swimmer, the sloops and the ducks all use it. Reflections are a second, half-size picture of the scene from below the water; a slow machine gives that up first. Phones reflect only the sky. The depth is a guess: `DEPTH` in `src/config.js`.
+
 ## Adding a model or texture
 
 1. Put the original in `assets/models/` (`.glb`, `.gltf`) or `assets/textures/` (`.png`, `.jpg`; name data maps `_normal`, `_rough`, `_ao`).
@@ -53,7 +58,7 @@ Brick, tiles, paving, grass and skies are photographs from Poly Haven, listed in
 
 ## Test views
 
-Nine fixed spots, listed in `src/shots.json`, always look the same for the same code and map data. Open one with `/?shot=domplein`, or photograph them all with `npm run build && npm run shots` (needs Chrome). On every pull request a workflow puts them side by side with the previous version; the pictures live on the `test-views` branch.
+Eleven fixed spots, listed in `src/shots.json`, always look the same for the same code and map data. Open one with `/?shot=domplein`, or photograph them all with `npm run build && npm run shots` (needs Chrome). On every pull request a workflow puts them side by side with the previous version; the pictures live on the `test-views` branch.
 
 ## Data
 

@@ -21,6 +21,10 @@ import { carillon } from './audio.js';
 import { PLACES } from './places.js';
 import { cockpit } from './player/cockpit.js';
 import { begin, eye, eyePose, eQ, from, fromQ, goTo, land, move, P } from './player/player.js';
+import { drawFloats, gather, stepFloats } from './water/float.js';
+import { updateWater, waterHeight } from './water/index.js';
+import { updateSpecks, updateSplash } from './water/splash.js';
+import { unseen } from './render/mirror.js';
 import { hud, streetName } from './ui/hud.js';
 import './ui/credits.js';
 
@@ -30,6 +34,8 @@ let prev = performance.now(),
   slow = 0,
   frames = 0,
   drawn = 0;
+unseen.add(cockpit);
+let tF = 0;
 /** The haze hides where the city ends: far off once the light version is there, else just past the loaded tiles. */
 function haze(near, end) {
   scene.fog.near = far.ready ? 1100 : near;
@@ -113,6 +119,17 @@ function frame(now) {
     }
   }
   people(dt);
+  updateWater(dt, focus.x, focus.z, h => stepFloats(h, P.swim ? P : null));
+  if ((tF -= dt) < 0) {
+    tF = 1;
+    gather(focus.x, focus.z);
+  }
+  updateSplash(dt);
+  drawFloats();
+  U.under.value =
+    game.mode == 'play' && P.swim && camera.position.y < waterHeight(camera.position.x, camera.position.z) ? 1 : 0;
+  U.wet.value = U.under.value ? 0 : Math.max(0, U.wet.value - dt * (P.swim ? 0.12 : 0.25));
+  updateSpecks(camera.position);
   aimSun(game.mode == 'title' ? 800 : 300);
   beyond.position.set(focus.x, -7, focus.z);
   sky.position.copy(camera.position);
