@@ -6,6 +6,7 @@ const proxy = {
 };
 
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(Date.now().toString(36)) },
   server: { port: 8080, proxy },
   preview: { port: 8080, proxy },
   worker: { format: 'es' },

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { $ } from '../dom.js';
 import { game } from '../state.js';
-import { renderer, scene, sun, hemi } from './engine.js';
+import { renderer, scene, hemi } from './engine.js';
+import { setSun } from './sun.js';
 import { U } from './uniforms.js';
 import { NOISE } from './noise.js';
 import { mats } from './materials/index.js';
@@ -47,10 +48,9 @@ export function setTime(i) {
   U.top.value.set(t.top);
   U.hor.value.set(t.hor);
   U.night.value = t.n;
-  sun.color.set(t.sun);
-  sun.intensity = t.I;
+  setSun(t.sun, t.I * 1.3);
   hemi.color.set(t.hor).lerp(new THREE.Color(t.top), 0.3);
-  hemi.intensity = t.h;
+  hemi.intensity = t.h * 0.4;
   scene.fog.color.set(t.hor);
   renderer.toneMappingExposure = t.ex;
   scene.remove(sky);
@@ -59,7 +59,7 @@ export function setTime(i) {
   envRT = pm.fromScene(envScene, 0, 1, 2000);
   scene.add(sky);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.45;
+  scene.environmentIntensity = 0.6;
   $('bTime').textContent = TIMES[(i + 1) % 3].name;
   {
     mats.lampHead.emissiveIntensity = t.n * 6;

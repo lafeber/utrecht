@@ -10,6 +10,8 @@ import { camera, renderer, scene, size } from './render/engine.js';
 import { U } from './render/uniforms.js';
 import { setTime, sky } from './render/sky.js';
 import { aimSun } from './render/sun.js';
+import { draw, simplify } from './render/post.js';
+import { beyond } from './world/beyond.js';
 import { T } from './config.js';
 import { cls, free, radius, stream, tiles } from './world/tiles.js';
 import { people } from './people.js';
@@ -89,10 +91,10 @@ function frame(now) {
         streetName();
       }
     }
-    // drop the resolution on slow machines
+    // slow machine: first fewer pixels, then no ambient occlusion and bloom, then fewer pixels again
     if (game.mode == 'play' && ++frames > 60 && raw < 0.5) {
       slow = lerp(slow, raw, 0.03);
-      if (slow > 0.034 && renderer.getPixelRatio() > 0.75) {
+      if (slow > 0.034 && (renderer.getPixelRatio() > 1 || !simplify()) && renderer.getPixelRatio() > 0.75) {
         renderer.setPixelRatio(renderer.getPixelRatio() * 0.82);
         size();
         slow = 0.016;
@@ -101,12 +103,10 @@ function frame(now) {
     }
   }
   people(dt);
-  // the sun's shadows follow the player in steps, looking ahead, so their edges do not crawl
-  const step = v => Math.round(v / 4) * 4;
-  if (game.mode == 'title') aimSun(step(focus.x), step(focus.z), 230);
-  else aimSun(step(focus.x - Math.sin(P.yaw) * 35), step(focus.z - Math.cos(P.yaw) * 35), 75);
+  aimSun(game.mode == 'title' ? 800 : 300);
+  beyond.position.set(focus.x, -3.2, focus.z);
   sky.position.copy(camera.position);
-  renderer.render(scene, camera);
+  draw();
 }
 setTime(0);
 if (shotName) {

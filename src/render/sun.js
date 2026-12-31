@@ -1,14 +1,38 @@
-import { scene, sun } from './engine.js';
+import { CSM } from 'three/addons/csm/CSM.js';
+import { touch } from '../dom.js';
+import { camera, scene } from './engine.js';
 import { U } from './uniforms.js';
 
-/** Points the sun at (x, z) and lets its shadows cover `reach` metres around it. */
-export function aimSun(x, z, reach) {
-  const cam = sun.shadow.camera;
-  if (cam.right != reach) {
-    Object.assign(cam, { left: -reach, right: reach, top: reach, bottom: -reach, far: 700 });
-    cam.updateProjectionMatrix();
+// Sunlight with shadows in steps: fine near the camera, coarser towards the distance.
+export const sun = new CSM({
+  camera,
+  parent: scene,
+  cascades: touch ? 2 : 3,
+  maxFar: 300,
+  shadowMapSize: touch ? 1024 : 2048,
+  shadowBias: -0.0002,
+  lightMargin: 160,
+  lightFar: 900,
+});
+sun.lights.forEach((l, i) => (l.shadow.normalBias = [0.03, 0.08, 0.2][i]));
+sun.fade = true;
+sun.updateFrustums();
+addEventListener('sized', () => sun.updateFrustums());
+
+export function setSun(colour, intensity) {
+  for (const l of sun.lights) {
+    l.color.set(colour);
+    l.intensity = intensity;
   }
-  sun.target.position.set(x, 0, z);
-  sun.position.copy(U.sunD.value).multiplyScalar(300).add(sun.target.position);
-  scene.updateMatrixWorld();
+  sun.lightDirection.copy(U.sunD.value).negate();
+}
+
+/** Lets shadows reach `far` metres and follows the camera. Call once per frame, after moving it. */
+export function aimSun(far) {
+  if (sun.maxFar != far) {
+    sun.maxFar = far;
+    sun.updateFrustums();
+  }
+  camera.updateMatrixWorld();
+  sun.update();
 }
