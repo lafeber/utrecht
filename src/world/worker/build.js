@@ -3,7 +3,7 @@ import { bag, bgt } from './api.js';
 import { hash, strHash } from './random.js';
 import { fill, flat, inPoly, polys, toTile } from './polygons.js';
 import { bareKind, greenKind, roadKind, vergeKind } from './surfaces.js';
-import { styleOf, surface } from './buildings.js';
+import { finishWalls, styleOf, surface } from './buildings.js';
 
 // Open data in, finished geometry out: one 200 m tile at a time.
 export async function build({ tx, ty }) {
@@ -268,6 +268,7 @@ export async function build({ tx, ty }) {
       j = Math.floor((-z + H) * 2);
     return i < 0 || j < 0 || i >= RES || j >= RES ? 0 : ras[j * RES + i];
   };
+  for (const S of mine) finishWalls(S, B, (x, z) => [4, 5, 6, 10].includes(cls(x, z)));
   for (const f of L[7]) {
     const g = f.geometry;
     if (g.type != 'Point' || !/boom/.test(f.properties.plus_type || 'boom')) continue;

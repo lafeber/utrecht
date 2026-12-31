@@ -9,7 +9,7 @@ import { miniTile } from '../ui/map.js';
 import { toast } from '../ui/toast.js';
 export const tiles = new Map();
 const bases = ['https://api.3dbag.nl', ...(location.protocol.startsWith('http') ? [location.origin + '/3dbag'] : [])];
-const workers = Array.from({ length: 3 }, () => {
+const workers = Array.from({ length: touch ? 4 : 6 }, () => {
   const w = new Worker(new URL('./worker/index.js', import.meta.url), { type: 'module' });
   w.busy = null;
   w.onmessage = e => got(w, e.data);

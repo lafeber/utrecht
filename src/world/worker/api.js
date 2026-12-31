@@ -31,15 +31,20 @@ export async function bag(b) {
   let last;
   for (const base of [...bagBases]) {
     try {
-      let url = `${base}/latest/features/collections/pand/items?bbox=${b.join(',')}&limit=100`,
-        out = [];
-      for (let n = 0; url && n < 15; n++) {
-        const j = await getJSON(url),
-          tf = j.metadata?.transform || j.transform;
+      const out = [],
+        url = `${base}/latest/features/collections/pand/items?bbox=${b.join(',')}&limit=100`;
+      const add = j => {
+        const tf = j.metadata?.transform || j.transform;
         for (const f of j.features || []) out.push({ f, tf: f.transform || tf });
-        const nx = (j.links || []).find(l => l.rel == 'next')?.href;
-        url = nx && j.features?.length ? nx.replace(/^https?:\/\/[^/]+/, base) : null;
-      }
+      };
+      const first = await getJSON(url);
+      add(first);
+      // 3DBAG takes about a second per answer, so ask for the other pages at the same time
+      const next = (first.links || []).find(l => l.rel == 'next')?.href.replace(/^https?:\/\/[^/]+/, base),
+        rest = [];
+      if (next)
+        for (let o = 101; o <= first.numberMatched; o += 100) rest.push(next.replace(/offset=\d+/, `offset=${o}`));
+      (await Promise.all(rest.map(getJSON))).forEach(add);
       bagBases = [base];
       return out;
     } catch (e) {

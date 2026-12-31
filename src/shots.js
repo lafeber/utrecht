@@ -5,6 +5,8 @@ import { random } from './seed.js';
 import { camera, renderer, scene, size } from './render/engine.js';
 import { setTime, sky } from './render/sky.js';
 import { aimSun } from './render/sun.js';
+import { draw } from './render/post.js';
+import { beyond } from './world/beyond.js';
 import { setRadius, stream, tiles } from './world/tiles.js';
 import { people } from './people.js';
 
@@ -36,7 +38,8 @@ export async function takeShot(name) {
   scene.fog.near = radius > 2 ? 300 : 110;
   scene.fog.far = radius * 200 + (radius > 2 ? 250 : 90);
   sky.position.copy(camera.position);
-  aimSun(focus.x, focus.z, radius > 2 ? 230 : 75);
-  renderer.render(scene, camera);
+  beyond.position.set(focus.x, -3.2, focus.z);
+  aimSun(radius > 2 ? 800 : 300);
+  draw();
   document.body.dataset.shot = failed.length ? `failed: ${failed.length} tiles` : 'ready';
 }

@@ -74,40 +74,87 @@ export function surface(rings, S, B) {
     y0 = Math.min(y0, P[i][1]);
     y1 = Math.max(y1, P[i][1]);
   }
-  const wall = Math.abs(n[1]) < 0.35;
-  let col,
-    st,
-    H = 0;
-  if (wall) {
+  if (Math.abs(n[1]) < 0.35) {
     let eave = y1;
     for (const p of P) if (p[1] > y0 + (y1 - y0) * 0.35) eave = Math.min(eave, p[1]);
-    H = y0 > 2.2 || u1 - u0 < 1.7 || eave < 2.4 ? 0 : eave;
-    st = S.style;
-    col = S.wall;
-  } else if (n[1] > 0.97) {
-    st = 11;
-    col = [0.36, 0.35, 0.35];
-  } else {
-    st = S.style == 3 ? 12 : 10;
-    col = S.roof;
+    // u runs along (n.z, 0, -n.x): the offset from the origin tells which plane the wall lies in
+    S.walls.push({ P, co, ix, n, u0, u1, y0, y1, eave, off: P[0][0] * n[0] + P[0][1] * n[1] + P[0][2] * n[2] });
+    return;
   }
+  const flat = n[1] > 0.97;
+  emit({ P, co, ix, n, u0 }, u1 - u0, 0, flat ? [0.36, 0.35, 0.35] : S.roof, flat ? 11 : S.style == 3 ? 12 : 10, S, B);
+}
+
+/** Writes the triangles of one face. For walls v is the height above `base`, for roofs the distance up the slope. */
+function emit({ P, co, ix, n, u0 }, W, H, col, st, S, B, base = null) {
+  const cross = (a, b, c) =>
+    (co[2 * b] - co[2 * a]) * (co[2 * c + 1] - co[2 * a + 1]) -
+    (co[2 * b + 1] - co[2 * a + 1]) * (co[2 * c] - co[2 * a]);
   for (let i = 0; i < ix.length; i += 3) {
     let [a, b, c] = [ix[i], ix[i + 1], ix[i + 2]];
-    if (
-      (co[2 * b] - co[2 * a]) * (co[2 * c + 1] - co[2 * a + 1]) -
-        (co[2 * b + 1] - co[2 * a + 1]) * (co[2 * c] - co[2 * a]) <
-      0
-    )
-      [b, c] = [c, b];
+    if (cross(a, b, c) < 0) [b, c] = [c, b];
     for (const k of [a, b, c]) {
       B.pos.push(...P[k]);
       B.nor.push(...n);
       B.col.push(...col);
-      B.uv.push(co[2 * k] - u0, wall ? P[k][1] : co[2 * k + 1]);
-      B.par.push(u1 - u0, H, S.seed, st);
+      B.uv.push(co[2 * k] - u0, base == null ? co[2 * k + 1] : P[k][1] - base);
+      B.par.push(W, H, S.seed, st);
     }
   }
-  if (wall && y0 < 0.6 && H) S.fronts.push([P, u0, u1, n]);
+}
+
+/** 3DBAG often cuts one facade into strips. Groups those that lie in one plane, touch and are about as high. */
+export function joinWalls(walls) {
+  const group = walls.map((_, i) => i);
+  const root = i => (group[i] == i ? i : (group[i] = root(group[i])));
+  for (let i = 0; i < walls.length; i++)
+    for (let j = 0; j < i; j++) {
+      const a = walls[i],
+        b = walls[j];
+      if (
+        a.n[0] * b.n[0] + a.n[2] * b.n[2] > 0.999 &&
+        Math.abs(a.off - b.off) < 0.08 &&
+        a.u0 < b.u1 + 0.05 &&
+        b.u0 < a.u1 + 0.05 &&
+        Math.abs(a.y0 - b.y0) < 0.6 &&
+        Math.min(a.eave, b.eave) > Math.max(a.eave, b.eave) * 0.75
+      )
+        group[root(i)] = root(j);
+    }
+  const out = new Map();
+  walls.forEach((w, i) => {
+    const k = root(i);
+    if (!out.has(k)) out.set(k, []);
+    out.get(k).push(w);
+  });
+  return [...out.values()];
+}
+
+/** Draws the walls of a building. `onStreet(x, z)` tells whether people can walk there; only such fronts get a door. */
+export function finishWalls(S, B, onStreet) {
+  for (const walls of joinWalls(S.walls)) {
+    const u0 = Math.min(...walls.map(w => w.u0)),
+      W = Math.max(...walls.map(w => w.u1)) - u0,
+      y0 = Math.min(...walls.map(w => w.y0)),
+      eave = Math.min(...walls.map(w => w.eave)),
+      n = walls[0].n;
+    // upper walls look out over the neighbours and stay blank, except those of church towers
+    const base = y0 <= 2.2 ? 0 : S.style == 3 && eave - y0 > 5 ? y0 : null;
+    const H = base == null || W < 1.7 || eave - base < 2.4 ? 0 : eave - base;
+    let street = false;
+    if (H && y0 < 0.6) {
+      const big = walls.reduce((a, b) => (b.u1 - b.u0 > a.u1 - a.u0 ? b : a)),
+        xs = big.P.map(p => p[0]),
+        zs = big.P.map(p => p[2]);
+      const x = (Math.min(...xs) + Math.max(...xs)) / 2,
+        z = (Math.min(...zs) + Math.max(...zs)) / 2;
+      street = [1, 2.5].some(d => onStreet(x + n[0] * d, z + n[2] * d));
+    }
+    for (const w of walls) {
+      emit({ ...w, u0 }, W, H, S.wall, S.style + (street ? 0.25 : 0), S, B, base ?? 0);
+      if (street) S.fronts.push([w.P, w.u0, w.u1, n]);
+    }
+  }
 }
 export function styleOf(year, h, area, seed) {
   const church = (year < 1700 && h > 24) || (year < 1930 && h > 38);
@@ -119,5 +166,6 @@ export function styleOf(year, h, area, seed) {
     roof: church ? [0.27, 0.29, 0.31] : TILE[Math.floor(seed * 7919) % TILE.length],
     seed,
     fronts: [],
+    walls: [],
   };
 }

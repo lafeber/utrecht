@@ -16,6 +16,12 @@ function glow() {
   return new THREE.CanvasTexture(c);
 }
 export const mats = {
+  // what lies beyond the loaded tiles: a hazy suggestion of more city
+  beyond: patch(
+    std({}),
+    [],
+    `vec2 p=vL.xz;C=mix(vec3(.3,.25,.21),vec3(.17,.22,.12),smoothstep(.42,.6,fbm(p*.008)));C*=.8+.4*fbm(p*.05);`,
+  ),
   ground,
   water,
   quay,
@@ -25,8 +31,8 @@ export const mats = {
     [],
     `if(C.g>C.r*1.05){float a=vn(vL.xy*7.+vL.z*5.3),b=vn(vL.zy*8.1+vL.x*4.7);if(a+b<.72)discard;C*=.55+.85*vn(vL.xz*11.+vL.y*13.);}`,
   ),
-  prop: std({ vertexColors: true, roughness: 0.55 }),
-  lampHead: std({ color: 0xfff0d0, emissive: 0xffb35c, emissiveIntensity: 0 }),
+  prop: patch(std({ vertexColors: true, roughness: 0.55 }), [], ''),
+  lampHead: patch(std({ color: 0xfff0d0, emissive: 0xffb35c, emissiveIntensity: 0 }), [], ''),
   pool: new THREE.MeshBasicMaterial({
     color: 0xffa64d,
     transparent: true,

@@ -22,3 +22,4 @@ export const quay = patch(
     );
   };
 }
+water.customProgramCacheKey = () => 'water';
