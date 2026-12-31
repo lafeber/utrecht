@@ -10,7 +10,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 export const scene = new THREE.Scene(),
-  camera = new THREE.PerspectiveCamera(68, 1, 0.15, 1500);
+  camera = new THREE.PerspectiveCamera(68, 1, 0.15, 5000);
 scene.add(camera);
 scene.fog = new THREE.Fog(0xc9d6dd, 120, 520);
 camera.rotation.order = 'YXZ';

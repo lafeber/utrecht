@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RES, T } from '../config.js';
+import { RES, T, WATER_Y } from '../config.js';
 import { $, touch } from '../dom.js';
 import { focus, origin, toRD } from '../state.js';
 import { scene } from '../render/engine.js';
@@ -9,6 +9,7 @@ import { miniTile } from '../ui/map.js';
 import { toast } from '../ui/toast.js';
 export const tiles = new Map();
 const bases = ['https://api.3dbag.nl', ...(location.protocol.startsWith('http') ? [location.origin + '/3dbag'] : [])];
+export const city = new URL(`${import.meta.env.BASE_URL}city/`, location.href).href;
 const workers = Array.from({ length: touch ? 4 : 6 }, () => {
   const w = new Worker(new URL('./worker/index.js', import.meta.url), { type: 'module' });
   w.busy = null;
@@ -27,16 +28,17 @@ function fail(t) {
   $('err').textContent = t;
   $('err').hidden = false;
 }
+/** Things on points; the array holds x, z, a number of its own and the height, four by four. */
 function inst(g, m, arr, fn, shadow = true) {
-  const n = arr.length / 3;
+  const n = arr.length / 4;
   if (!n) return null;
   const I = new THREE.InstancedMesh(g, m, n),
     o = new THREE.Object3D();
   for (let i = 0; i < n; i++) {
-    o.position.set(arr[i * 3], 0, arr[i * 3 + 1]);
+    o.position.set(arr[i * 4], arr[i * 4 + 3], arr[i * 4 + 1]);
     o.rotation.set(0, 0, 0);
     o.scale.setScalar(1);
-    fn?.(o, arr[i * 3 + 2], i, I);
+    fn?.(o, arr[i * 4 + 2], i, I);
     o.updateMatrix();
     I.setMatrixAt(i, o.matrix);
   }
@@ -45,17 +47,24 @@ function inst(g, m, arr, fn, shadow = true) {
   I.computeBoundingSphere();
   return I;
 }
-function geo(o) {
+const NAMES = { p: 'position', n: 'normal', k: 'kind', c: 'color', u: 'aU', a: 'aP' };
+function surface(d, material, sizes, cast, { up = false } = {}) {
+  if (!d.p.length) return null;
   const g = new THREE.BufferGeometry();
-  for (const k in o) g.setAttribute(k, new THREE.BufferAttribute(o[k][0], o[k][1]));
+  for (const k in sizes)
+    g.setAttribute(NAMES[k], new THREE.BufferAttribute(d[k], sizes[k], !(d[k] instanceof Float32Array)));
+  if (up) {
+    const n = new Int8Array(d.p.length);
+    for (let i = 1; i < n.length; i += 3) n[i] = 127;
+    g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true));
+  }
+  if (d.i) g.setIndex(new THREE.BufferAttribute(d.i, 1));
   g.computeBoundingSphere();
-  return g;
+  const m = new THREE.Mesh(g, material);
+  m.castShadow = cast;
+  m.receiveShadow = true;
+  return m;
 }
-const up = n => {
-  const a = new Float32Array(n);
-  for (let i = 1; i < n; i += 3) a[i] = 1;
-  return a;
-};
 function got(w, d) {
   w.busy = null;
   const k = key(d.tx, d.ty),
@@ -87,31 +96,19 @@ function got(w, d) {
       }
       g.add(m);
     };
-  if (d.gp.length)
-    add(
-      new THREE.Mesh(geo({ position: [d.gp, 3], normal: [up(d.gp.length), 3], kind: [d.gk, 1] }), mats.ground),
-      false,
-      true,
-    );
-  if (d.wp.length)
-    add(new THREE.Mesh(geo({ position: [d.wp, 3], normal: [up(d.wp.length), 3] }), mats.water), false, true);
-  if (d.qp.length) add(new THREE.Mesh(geo({ position: [d.qp, 3], normal: [d.qn, 3] }), mats.quay), false, true);
-  if (d.bp.length)
-    add(
-      new THREE.Mesh(
-        geo({ position: [d.bp, 3], normal: [d.bn, 3], color: [d.bc, 3], aU: [d.bu, 2], aP: [d.ba, 4] }),
-        mats.build,
-      ),
-      true,
-      true,
-    );
+  add(surface(d.ground, mats.ground, { p: 3, n: 3, k: 1 }, false));
+  add(surface(d.water, mats.water, { p: 3 }, false, { up: true }));
+  add(surface(d.walls, mats.wall, { p: 3, n: 3, u: 2, a: 3 }, true));
+  add(surface(d.build, mats.build, { p: 3, n: 3, c: 3, u: 2, a: 4 }, true));
   const col = new THREE.Color();
   add(
     inst(G.tree, mats.leaf, d.trees, (o, s, i, I) => {
-      o.rotation.y = s * 40;
-      const k = 0.75 + s * 0.75;
-      o.scale.set(k, k * (0.9 + s * 0.3), k);
-      I.setColorAt(i, col.setHSL(0.24 + s * 0.05, 0.1, 0.62 + ((s * 7) % 1) * 0.3));
+      // s is the height of the tree in metres
+      const v = Math.abs(Math.sin(i * 12.9 + s * 7.1)),
+        k = Math.max(0.42, Math.min(1.9, s / 9));
+      o.rotation.y = v * 40;
+      o.scale.set(k * (0.85 + v * 0.3), k, k * (0.85 + v * 0.3));
+      I.setColorAt(i, col.setHSL(0.24 + v * 0.05, 0.1, 0.62 + ((v * 7) % 1) * 0.3));
     }),
   );
   add(
@@ -140,8 +137,11 @@ function got(w, d) {
     tries,
     retry: d.missing && tries < 4 ? performance.now() + 10000 * tries : Infinity,
     group: g,
-    ras: d.ras,
-    map: miniTile(d.ras),
+    low: d.low,
+    lowH: d.lowH,
+    up: d.up,
+    upH: d.upH,
+    map: miniTile(d.low, d.up),
     n: d.count,
   });
   place(t);
@@ -185,7 +185,7 @@ export function stream() {
       if (!n) break;
       n.state = 'busy';
       w.busy = n;
-      w.postMessage({ tx: n.tx, ty: n.ty, bases });
+      w.postMessage({ tx: n.tx, ty: n.ty, bases, city });
     }
   const ok = [...tiles.values()].filter(t => t.state == 'ok'),
     first = want.slice(0, 9).filter(v => tiles.get(key(v[1], v[2]))?.state == 'ok').length;
@@ -194,17 +194,32 @@ export function stream() {
       ? `Loading the city: ${first} of 9 blocks.`
       : `${ok.reduce((s, t) => s + t.n, 0).toLocaleString('en')} buildings around you.`;
 }
-export function cls(x, z) {
+function at(x, z) {
   const [X, Y] = toRD(x, z),
     tx = Math.floor(X / T),
     ty = Math.floor(Y / T),
     t = tiles.get(key(tx, ty));
-  if (!t?.ras) return -1;
-  return t.ras[Math.min(RES - 1, Math.floor((Y - ty * T) * 2)) * RES + Math.min(RES - 1, Math.floor((X - tx * T) * 2))];
+  if (!t?.low) return null;
+  return [t, Math.min(RES - 1, Math.floor((Y - ty * T) * 2)) * RES + Math.min(RES - 1, Math.floor((X - tx * T) * 2))];
 }
-const blocked = (x, z) => {
-  const c = cls(x, z);
-  return c == 1 || c == 9 || c == -1;
+/** What is there, seen from above; -1 where nothing has loaded. See surfaces.js for the codes. */
+export function cls(x, z) {
+  const a = at(x, z);
+  return a ? a[0].up?.[a[1]] || a[0].low[a[1]] : -1;
+}
+/** The floor someone at height y stands on: code and height. On a bridge, or below it. */
+export function floor(x, z, y = 1e3) {
+  const a = at(x, z);
+  if (!a) return { c: -1, h: 0 };
+  const [t, i] = a;
+  if (t.up?.[i] && t.upH[i] / 100 < y + STEP) return { c: t.up[i], h: t.upH[i] / 100 };
+  return { c: t.low[i], h: t.lowH ? t.lowH[i] / 100 : t.low[i] == 1 ? WATER_Y : 0 };
+}
+/** The highest step someone can take. */
+const STEP = 0.8;
+const blocked = (x, z, y) => {
+  const { c, h } = floor(x, z, y);
+  return c == 1 || c == 9 || c == 12 || c == -1 || h > y + STEP;
 };
 export function free(x, z, ok = c => c == 4 || c == 5 || c == 10 || c == 6) {
   for (let r = 0; r < 90; r += 1)
@@ -212,12 +227,12 @@ export function free(x, z, ok = c => c == 4 || c == 5 || c == 10 || c == 6) {
       const a = (i / (6 + r * 2)) * 6.283,
         X = x + Math.cos(a) * r,
         Z = z + Math.sin(a) * r;
-      if (ok(cls(X, Z)) && !hit(X, Z, 0.9)) return [X, Z];
+      if (ok(cls(X, Z)) && !hit(X, Z, floor(X, Z).h, 0.9)) return [X, Z];
     }
   return null;
 }
-export function hit(x, z, r = 0.4) {
-  for (let i = 0; i < 8; i++) if (blocked(x + Math.cos(i * 0.785) * r, z + Math.sin(i * 0.785) * r)) return true;
+export function hit(x, z, y, r = 0.35) {
+  for (let i = 0; i < 8; i++) if (blocked(x + Math.cos(i * 0.785) * r, z + Math.sin(i * 0.785) * r, y)) return true;
   return false;
 }
 

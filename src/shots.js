@@ -6,8 +6,9 @@ import { camera, renderer, scene, size } from './render/engine.js';
 import { setTime, sky } from './render/sky.js';
 import { aimSun } from './render/sun.js';
 import { draw } from './render/post.js';
+import { far, loadFar } from './world/far.js';
 import { beyond } from './world/beyond.js';
-import { setRadius, stream, tiles } from './world/tiles.js';
+import { floor, setRadius, stream, tiles } from './world/tiles.js';
 import { people } from './people.js';
 
 export async function takeShot(name) {
@@ -33,12 +34,19 @@ export async function takeShot(name) {
     if (all.every(t => (t.state == 'ok' && !(t.retry < Infinity)) || t.state == 'error')) break;
     await new Promise(r => setTimeout(r, 200));
   }
+  // heights are above the ground at the spot, except in views from the air
+  if (shot.from[2] < 10) {
+    const y = floor(camera.position.x, camera.position.z, shot.floor ?? 1e3).h;
+    camera.position.y += y;
+    camera.lookAt(...at([shot.to[0], shot.to[1], shot.to[2] + y]));
+  }
   random.reset();
   for (let i = 0; i < 240; i++) people(1 / 30);
-  scene.fog.near = radius > 2 ? 300 : 110;
-  scene.fog.far = radius * 200 + (radius > 2 ? 250 : 90);
+  await loadFar();
+  scene.fog.near = far.ready ? 1100 : radius > 2 ? 300 : 110;
+  scene.fog.far = far.ready ? 3200 : radius * 200 + (radius > 2 ? 250 : 90);
   sky.position.copy(camera.position);
-  beyond.position.set(focus.x, -3.2, focus.z);
+  beyond.position.set(focus.x, -7, focus.z);
   aimSun(radius > 2 ? 800 : 300);
   draw();
   document.body.dataset.shot = failed.length ? `failed: ${failed.length} tiles` : 'ready';

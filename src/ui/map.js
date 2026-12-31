@@ -16,15 +16,17 @@ const MC = [
   [150, 145, 142],
   [176, 120, 100],
   [250, 246, 235],
+  [90, 86, 80],
+  [90, 86, 80],
 ];
-export function miniTile(r) {
+export function miniTile(low, up) {
   const c = document.createElement('canvas'),
     s = (c.width = c.height = RES / 2),
     g = c.getContext('2d'),
     im = g.createImageData(s, s);
   for (let y = 0; y < s; y++)
     for (let x = 0; x < s; x++) {
-      const q = MC[r[(RES - 2 - y * 2) * RES + x * 2]],
+      const q = MC[up?.[(RES - 2 - y * 2) * RES + x * 2] || low[(RES - 2 - y * 2) * RES + x * 2]],
         i = (y * s + x) * 4;
       im.data[i] = q[0];
       im.data[i + 1] = q[1];

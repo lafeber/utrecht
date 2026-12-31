@@ -18,11 +18,156 @@
           "changes": "Ground, water, bridges, trees, lamp posts and bollards; cut into tiles."
         },
         {
+          "name": "Actueel Hoogtebestand Nederland (AHN)",
+          "by": "Rijkswaterstaat, the water authorities and the provinces, via PDOK",
+          "url": "https://www.ahn.nl/",
+          "licence": "Open data",
+          "changes": "Height of streets, wharves, stairs and trees; holes filled, cut into tiles."
+        },
+        {
           "name": "PDOK Locatieserver",
           "by": "Kadaster",
           "url": "https://www.pdok.nl/",
           "licence": "Public service",
           "changes": "Address search and street names, looked up while you play."
+        }
+      ]
+    },
+    {
+      "title": "Surfaces and skies",
+      "items": [
+        {
+          "name": "brick wall 09",
+          "by": "Rob Tuytel, Matterfield",
+          "url": "https://polyhaven.com/a/brick_wall_09",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "medieval red brick",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/medieval_red_brick",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "brick wall 003",
+          "by": "Rob Tuytel, Dimitrios Savva",
+          "url": "https://polyhaven.com/a/brick_wall_003",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "white plaster rough 01",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/white_plaster_rough_01",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "sandstone blocks 05",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/sandstone_blocks_05",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "roof 09",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/roof_09",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "roof slates 03",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/roof_slates_03",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "bitumen",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/bitumen",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "red brick floor",
+          "by": "Charlotte Baglioni",
+          "url": "https://polyhaven.com/a/red_brick_floor",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "herringbone brick 03",
+          "by": "Charlotte Baglioni",
+          "url": "https://polyhaven.com/a/herringbone_brick_03",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "brick pavement 04",
+          "by": "Charlotte Baglioni",
+          "url": "https://polyhaven.com/a/brick_pavement_04",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "concrete pavement 02",
+          "by": "Charlotte Baglioni",
+          "url": "https://polyhaven.com/a/concrete_pavement_02",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "asphalt 02",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/asphalt_02",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "leafy grass",
+          "by": "Charlotte Baglioni",
+          "url": "https://polyhaven.com/a/leafy_grass",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "gravel floor 03",
+          "by": "Charlotte Baglioni",
+          "url": "https://polyhaven.com/a/gravel_floor_03",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "brown mud leaves 01",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/brown_mud_leaves_01",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "kloofendal 48d partly cloudy puresky",
+          "by": "Poly Haven",
+          "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+          "licence": "CC0 1.0",
+          "changes": "Brightest light cut off, made smaller."
+        },
+        {
+          "name": "belfast sunset puresky",
+          "by": "Poly Haven",
+          "url": "https://polyhaven.com/a/belfast_sunset_puresky",
+          "licence": "CC0 1.0",
+          "changes": "Brightest light cut off, made smaller."
+        },
+        {
+          "name": "qwantani night puresky",
+          "by": "Poly Haven",
+          "url": "https://polyhaven.com/a/qwantani_night_puresky",
+          "licence": "CC0 1.0",
+          "changes": "Brightest light cut off, made smaller."
         }
       ]
     },

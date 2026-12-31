@@ -1,0 +1,89 @@
+// Fetches the scans named in src/materials.json from Poly Haven and makes them small.
+// Textures: <id>_a.avif holds the colour, <id>_n.avif the slope (red, green) and roughness (blue).
+// Skies: <id>.webp holds light, cut off at `range` and stored as a square root; sky.json tells where the sun stood.
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import sharp from 'sharp';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { FloatType } from 'three';
+
+const out = process.argv[2] ?? 'src/assets/scans',
+  list = JSON.parse(await readFile(new URL('../src/materials.json', import.meta.url), 'utf8'));
+const get = async url => {
+  const r = await fetch(url, { headers: { 'user-agent': 'utrecht-on-foot asset build' } });
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return Buffer.from(await r.arrayBuffer());
+};
+await mkdir(out, { recursive: true });
+
+const means = {};
+for (const { id } of list.textures) {
+  const f = JSON.parse(await get(`https://api.polyhaven.com/files/${id}`)),
+    pick = k => get((f[k]['1k'].jpg ?? f[k]['1k'].png).url),
+    [a, n, r] = await Promise.all([pick('Diffuse'), pick('nor_gl'), pick('Rough')]);
+  const S = 1024,
+    raw = (b, c) =>
+      sharp(b)
+        .resize(S, S)
+        .toColourspace('srgb')
+        .removeAlpha()
+        .raw()
+        .toBuffer()
+        .then(d => ({ d, c: d.length / S / S, w: c })),
+    [N, R, A] = await Promise.all([raw(n), raw(r), raw(a)]);
+  const mix = Buffer.alloc(S * S * 3);
+  for (let i = 0; i < S * S; i++) {
+    mix[i * 3] = N.d[i * N.c];
+    mix[i * 3 + 1] = N.d[i * N.c + 1];
+    mix[i * 3 + 2] = R.d[i * R.c];
+  }
+  // the mean colour, in linear light, so a wall can be given a colour of its own
+  const sum = [0, 0, 0];
+  for (let i = 0; i < S * S; i++) for (let k = 0; k < 3; k++) sum[k] += (A.d[i * A.c + k] / 255) ** 2.2;
+  means[id] = sum.map(v => Math.round((v / S / S) * 1000) / 1000);
+  await sharp(A.d, { raw: { width: S, height: S, channels: A.c } })
+    .avif({ quality: 62, effort: 6 })
+    .toFile(join(out, `${id}_a.avif`));
+  await sharp(mix, { raw: { width: S, height: S, channels: 3 } })
+    .avif({ quality: 68, chromaSubsampling: '4:4:4', effort: 6 })
+    .toFile(join(out, `${id}_n.avif`));
+  console.log(id, means[id].join(' '));
+}
+
+const skies = {};
+for (const { id } of list.skies) {
+  const f = JSON.parse(await get(`https://api.polyhaven.com/files/${id}`)),
+    b = await get(f.hdri['2k'].hdr.url),
+    {
+      data,
+      width: w,
+      height: h,
+    } = new HDRLoader().setDataType(FloatType).parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)),
+    c = data.length / w / h;
+  let best = 0,
+    at = 0,
+    total = [0, 0, 0],
+    weight = 0;
+  for (let i = 0; i < w * h; i++) {
+    const l = data[i * c] * 0.21 + data[i * c + 1] * 0.72 + data[i * c + 2] * 0.07,
+      v = ((i / w) | 0) / h;
+    if (l > best) ((best = l), (at = i));
+    if (v < 0.5) {
+      const k = Math.sin(v * Math.PI);
+      weight += k;
+      for (let q = 0; q < 3; q++) total[q] += Math.min(data[i * c + q], 20) * k;
+    }
+  }
+  const mean = total.map(v => v / weight),
+    range = Math.max(...mean) * 9;
+  const px = Buffer.alloc(w * h * 3);
+  for (let i = 0; i < w * h; i++)
+    for (let q = 0; q < 3; q++) px[i * 3 + q] = Math.round(255 * Math.sqrt(Math.min(1, data[i * c + q] / range)));
+  await sharp(px, { raw: { width: w, height: h, channels: 3 } })
+    .extract({ left: 0, top: 0, width: w, height: Math.round(h * 0.53) })
+    .webp({ quality: 90 })
+    .toFile(join(out, `${id}.webp`));
+  skies[id] = { range, mean, peak: best, sun: [((at % w) + 0.5) / w, (((at / w) | 0) + 0.5) / h] };
+  console.log(id, JSON.stringify(skies[id]));
+}
+await writeFile(join(out, 'scans.json'), JSON.stringify({ means, skies }));

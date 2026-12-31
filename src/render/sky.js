@@ -7,7 +7,7 @@ import { U } from './uniforms.js';
 import { NOISE } from './noise.js';
 import { mats } from './materials/index.js';
 export const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(1300, 32, 20),
+  new THREE.SphereGeometry(4200, 32, 20),
   new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -56,7 +56,7 @@ export function setTime(i) {
   scene.remove(sky);
   envScene.add(sky);
   envRT?.dispose();
-  envRT = pm.fromScene(envScene, 0, 1, 2000);
+  envRT = pm.fromScene(envScene, 0, 1, 6000);
   scene.add(sky);
   scene.environment = envRT.texture;
   scene.environmentIntensity = 0.6;

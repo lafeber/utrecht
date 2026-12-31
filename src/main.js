@@ -12,13 +12,14 @@ import { setTime, sky } from './render/sky.js';
 import { aimSun } from './render/sun.js';
 import { draw, simplify } from './render/post.js';
 import { beyond } from './world/beyond.js';
+import { far, loadFar, updateFar } from './world/far.js';
 import { T } from './config.js';
-import { cls, free, radius, stream, tiles } from './world/tiles.js';
+import { cls, floor, free, radius, stream, tiles } from './world/tiles.js';
 import { people } from './people.js';
 import { carillon } from './audio.js';
 import { PLACES } from './places.js';
 import { cockpit } from './player/cockpit.js';
-import { begin, eye, eyePose, eQ, from, fromQ, goTo, move, P } from './player/player.js';
+import { begin, eye, eyePose, eQ, from, fromQ, goTo, land, move, P } from './player/player.js';
 import { hud, streetName } from './ui/hud.js';
 import './ui/credits.js';
 
@@ -27,6 +28,11 @@ let prev = performance.now(),
   tH = 0,
   slow = 0,
   frames = 0;
+/** The haze hides where the city ends: far off once the light version is there, else just past the loaded tiles. */
+function haze(near, end) {
+  scene.fog.near = far.ready ? 1100 : near;
+  scene.fog.far = far.ready ? 3200 : end;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - prev) / 1000,
@@ -37,11 +43,12 @@ function frame(now) {
   if ((tS -= dt) < 0) {
     tS = 0.25;
     stream();
+    updateFar();
   }
   if (game.pendingSpot && cls(P.x, P.z) >= 0) {
     const p = free(P.x, P.z);
     if (p) {
-      [P.x, P.z] = p;
+      land(...p);
       if (game.lookAt) {
         const [X, Y] = toRD(P.x, P.z);
         P.yaw = Math.atan2(-(game.lookAt.x - X), game.lookAt.y - Y);
@@ -51,12 +58,13 @@ function frame(now) {
     }
     game.pendingSpot = false;
   }
+  if (game.mode != 'play' && !game.pendingSpot) P.y = floor(P.x, P.z).h;
   if (game.mode == 'title') {
     const a = now * 0.00005 + 2.4;
-    camera.position.set(Math.cos(a) * 250, 125, Math.sin(a) * 250);
+    const wide = far.ready ? 1.5 : 1;
+    camera.position.set(Math.cos(a) * 250 * wide, 125 * wide, Math.sin(a) * 250 * wide);
     camera.lookAt(0, innerHeight > 560 ? -14 : 10, 0);
-    scene.fog.near = 260;
-    scene.fog.far = 640;
+    haze(260, 640);
   } else {
     if (game.mode == 'play' && !game.pendingSpot && $('panel').hidden) sp = move(dt);
     eyePose(sp);
@@ -66,8 +74,7 @@ function frame(now) {
       camera.position.lerpVectors(from, eye, s);
       camera.position.y = lerp(from.y, eye.y, 1 - (1 - s) ** 1.5);
       camera.quaternion.slerpQuaternions(fromQ, eQ, s);
-      scene.fog.near = lerp(260, 110, s);
-      scene.fog.far = lerp(640, radius * T + 90, s);
+      haze(lerp(260, 110, s), lerp(640, radius * T + 90, s));
       if (game.landT == 1) {
         game.mode = 'play';
         $('hud').hidden = false;
@@ -75,6 +82,7 @@ function frame(now) {
       }
     } else {
       camera.position.copy(eye);
+      haze(110, radius * T + 90);
       camera.quaternion.copy(eQ);
     }
     focus.x = P.x;
@@ -104,7 +112,7 @@ function frame(now) {
   }
   people(dt);
   aimSun(game.mode == 'title' ? 800 : 300);
-  beyond.position.set(focus.x, -3.2, focus.z);
+  beyond.position.set(focus.x, -7, focus.z);
   sky.position.copy(camera.position);
   draw();
 }
@@ -114,7 +122,8 @@ if (shotName) {
   await takeShot(shotName).catch(e => (document.body.dataset.shot = `failed: ${e.message}`));
 } else {
   stream();
+  loadFar();
   requestAnimationFrame(frame);
 }
 // for the console and the tests
-window.__game = { P, game, tiles, cls, setTime, goTo, PLACES, renderer, free, begin, camera };
+window.__game = { P, game, tiles, cls, floor, setTime, goTo, PLACES, renderer, free, begin, camera };
