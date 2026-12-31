@@ -57,3 +57,19 @@ export async function bag(b) {
 export function setBagBases(bases) {
   bagBases ??= bases;
 }
+
+/** The BGT layers the game uses. */
+export const BGT_LAYERS = [
+  'waterdeel',
+  'ondersteunendwaterdeel',
+  'begroeidterreindeel',
+  'onbegroeidterreindeel',
+  'ondersteunendwegdeel',
+  'wegdeel',
+  'overbruggingsdeel',
+  'vegetatieobject_punt',
+  'paal',
+];
+
+/** Names of all BGT layers. */
+export const collections = async () => (await getJSON(`${BGT.replace(/\/$/, '')}?f=json`)).collections.map(c => c.id);
