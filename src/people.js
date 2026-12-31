@@ -98,8 +98,12 @@ export function people(dt) {
     const sc = n.on ? 0.94 + ((i * 7) % 10) * 0.012 : 0,
       lift = n.bike ? 0.1 : Math.abs(Math.sin(n.t)) * 0.025;
     tmp.rotation.set(0, n.a, 0, 'YXZ');
-    tmp.scale.setScalar(sc || 1e-5);
-    tmp.position.set(n.x, lift, n.z);
+    // someone who is not there: no size, under the street. Never far away: that can round to a huge triangle.
+    const px = n.on ? n.x : focus.x,
+      pz = n.on ? n.z : focus.z,
+      py = n.on ? 0 : -60;
+    tmp.scale.setScalar(sc);
+    tmp.position.set(px, py + lift, pz);
     if (n.bike) {
       tmp.position.x += Math.sin(n.a) * 0.2;
       tmp.position.z += Math.cos(n.a) * 0.2;
@@ -116,7 +120,7 @@ export function people(dt) {
       nLeg.setMatrixAt(i * 2 + l, tM);
     }
     if (n.bike) {
-      tmp.position.set(n.x, 0, n.z);
+      tmp.position.set(px, py, pz);
       tmp.updateMatrix();
       nBike.setMatrixAt(i - NP, tmp.matrix);
     }
