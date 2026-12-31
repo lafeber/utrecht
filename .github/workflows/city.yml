@@ -3,7 +3,7 @@ name: City
 on:
   workflow_dispatch:
   push:
-    branches: [main, stadsdata]
+    branches: [main]
     paths: ['scripts/city/**', 'scripts/bake.mjs', 'scripts/raw.mjs']
 
 concurrency: { group: city, cancel-in-progress: true }
