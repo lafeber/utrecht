@@ -1,0 +1,7 @@
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/3dbag/*"
+  to = "https://api.3dbag.nl/:splat"
+  status = 200
