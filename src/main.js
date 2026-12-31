@@ -10,6 +10,7 @@ import { camera, renderer, scene, size } from './render/engine.js';
 import { U } from './render/uniforms.js';
 import { setTime, sky } from './render/sky.js';
 import { aimSun } from './render/sun.js';
+import { loadScans } from './render/scans.js';
 import { draw, simplify } from './render/post.js';
 import { beyond } from './world/beyond.js';
 import { far, loadFar, updateFar } from './world/far.js';
@@ -27,7 +28,8 @@ let prev = performance.now(),
   tS = 0,
   tH = 0,
   slow = 0,
-  frames = 0;
+  frames = 0,
+  drawn = 0;
 /** The haze hides where the city ends: far off once the light version is there, else just past the loaded tiles. */
 function haze(near, end) {
   scene.fog.near = far.ready ? 1100 : near;
@@ -114,7 +116,7 @@ function frame(now) {
   aimSun(game.mode == 'title' ? 800 : 300);
   beyond.position.set(focus.x, -7, focus.z);
   sky.position.copy(camera.position);
-  draw();
+  draw(drawn++ ? dt : Infinity);
 }
 setTime(0);
 if (shotName) {
@@ -123,6 +125,7 @@ if (shotName) {
 } else {
   stream();
   loadFar();
+  loadScans().catch(e => console.warn('No scans, plain colours instead.', e));
   requestAnimationFrame(frame);
 }
 // for the console and the tests

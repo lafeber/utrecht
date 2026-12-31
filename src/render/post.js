@@ -67,11 +67,26 @@ const joinQuad = quad(
     gl_FragColor=vec4(c,1.);
   }`,
 );
-const outQuad = quad(
-  { tScene: { value: joined.texture }, night: U.night },
-  `varying vec2 vUv;uniform sampler2D tScene;uniform float night;
+// The eye adapts: one pixel holds how bright the picture should be, and drifts to what the view asks for.
+const eyes = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { ...HALF, depthBuffer: false }));
+const eyeQuad = quad(
+  { tScene: { value: joined.texture }, tLast: { value: null }, pace: { value: 1 }, night: U.night },
+  `uniform sampler2D tScene,tLast;uniform float pace,night;
   void main(){
-    vec3 c=texture2D(tScene,vUv).rgb;float lum=dot(c,vec3(.2126,.7152,.0722));
+    float sum=0.,w=0.;
+    for(int x=0;x<14;x++)for(int y=0;y<10;y++){
+      vec2 uv=(vec2(float(x),float(y))+.5)/vec2(14.,10.);float k=1.-.6*length(uv-.5);
+      sum+=log(max(dot(texture2D(tScene,uv).rgb,vec3(.2126,.7152,.0722)),.004))*k;w+=k;
+    }
+    float want=clamp(pow(mix(.24,.06,night)/exp(sum/w),.55),mix(.7,.85,night),mix(1.6,1.3,night));
+    gl_FragColor=vec4(mix(texture2D(tLast,vec2(.5)).r,want,pace));
+  }`,
+);
+const outQuad = quad(
+  { tScene: { value: joined.texture }, tEye: { value: null }, night: U.night },
+  `varying vec2 vUv;uniform sampler2D tScene,tEye;uniform float night;
+  void main(){
+    vec3 c=texture2D(tScene,vUv).rgb*texture2D(tEye,vec2(.5)).r;float lum=dot(c,vec3(.2126,.7152,.0722));
     c=mix(vec3(lum),c,1.14);c*=mix(1.,smoothstep(-.12,.5,lum)*1.12,.45*(1.-night));  // richer, deeper shade
     c*=mix(mix(vec3(.94,.98,1.07),vec3(1.03,1.,.96),smoothstep(0.,.5,lum)),vec3(1.),night); // cool shade, warm light
     c*=1.-.22*dot(vUv-.5,vUv-.5);
@@ -96,7 +111,8 @@ function resize() {
 addEventListener('sized', resize);
 resize();
 
-export function draw() {
+/** Draws a frame; `dt` is the time since the last one, Infinity to let the eye adapt at once. */
+export function draw(dt = Infinity) {
   shared.near.value.set(camera.near, camera.far);
   renderer.setRenderTarget(main);
   renderer.render(scene, camera);
@@ -108,6 +124,12 @@ export function draw() {
   renderer.setRenderTarget(joined);
   joinQuad.render(renderer);
   if (quality.bloom) bloom.render(renderer, null, joined, 0, false);
+  eyeQuad.material.uniforms.tLast.value = eyes[0].texture;
+  eyeQuad.material.uniforms.pace.value = 1 - Math.exp(-dt * 1.4);
+  renderer.setRenderTarget(eyes[1]);
+  eyeQuad.render(renderer);
+  eyes.reverse();
+  outQuad.material.uniforms.tEye.value = eyes[0].texture;
   renderer.setRenderTarget(null);
   outQuad.render(renderer);
 }
