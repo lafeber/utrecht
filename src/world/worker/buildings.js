@@ -78,7 +78,19 @@ export function surface(rings, S, B) {
     let eave = y1;
     for (const p of P) if (p[1] > y0 + (y1 - y0) * 0.35) eave = Math.min(eave, p[1]);
     // u runs along (n.z, 0, -n.x): the offset from the origin tells which plane the wall lies in
-    S.walls.push({ P, co, ix, n, u0, u1, y0, y1, eave, off: P[0][0] * n[0] + P[0][1] * n[1] + P[0][2] * n[2] });
+    S.walls.push({
+      P,
+      co,
+      ix,
+      n,
+      u0,
+      u1,
+      y0,
+      y1,
+      eave,
+      ring: rings[0].map((p, i) => [co[2 * i], p[1]]),
+      off: P[0][0] * n[0] + P[0][1] * n[1] + P[0][2] * n[2],
+    });
     return;
   }
   const flat = n[1] > 0.97;
@@ -130,32 +142,104 @@ export function joinWalls(walls) {
   return [...out.values()];
 }
 
-/** Draws the walls of a building. `onStreet(x, z)` tells whether people can walk there; only such fronts get a door. */
-export function finishWalls(S, B, onStreet) {
+/**
+ * Draws the walls of a building. `ground(x, z)` gives the height of the ground there and whether people walk on it:
+ * only fronts on the street get a door. `gate(x, z)` gives the height of a passage through the building, or null.
+ */
+export function finishWalls(S, B, ground, gate = () => null) {
   for (const walls of joinWalls(S.walls)) {
     const u0 = Math.min(...walls.map(w => w.u0)),
       W = Math.max(...walls.map(w => w.u1)) - u0,
       y0 = Math.min(...walls.map(w => w.y0)),
       eave = Math.min(...walls.map(w => w.eave)),
-      n = walls[0].n;
-    // upper walls look out over the neighbours and stay blank, except those of church towers
-    const base = y0 <= 2.2 ? 0 : S.style == 3 && eave - y0 > 5 ? y0 : null;
-    const H = base == null || W < 1.7 || eave - base < 2.4 ? 0 : eave - base;
-    let street = false;
-    if (H && y0 < 0.6) {
-      const big = walls.reduce((a, b) => (b.u1 - b.u0 > a.u1 - a.u0 ? b : a)),
-        xs = big.P.map(p => p[0]),
-        zs = big.P.map(p => p[2]);
-      const x = (Math.min(...xs) + Math.max(...xs)) / 2,
-        z = (Math.min(...zs) + Math.max(...zs)) / 2;
-      street = [1, 2.5].some(d => onStreet(x + n[0] * d, z + n[2] * d));
+      n = walls[0].n,
+      big = walls.reduce((a, b) => (b.u1 - b.u0 > a.u1 - a.u0 ? b : a)),
+      at = u => {
+        // the point at `u` along the wall
+        const d = u - (big.P[0][0] * n[2] - big.P[0][2] * n[0]) / (Math.hypot(n[0], n[2]) || 1);
+        return [big.P[0][0] + d * n[2], big.P[0][2] - d * n[0]];
+      };
+    const [x, z] = at(u0 + W / 2);
+    let out = { h: null, walk: false };
+    for (const d of [1, 2.5]) {
+      const o = ground(x + n[0] * d, z + n[2] * d);
+      if (o.h != null && (out.h == null || (o.walk && !out.walk))) out = o;
     }
+    const foot = out.h ?? 0;
+    // upper walls look out over the neighbours and stay blank, except those of church towers
+    const base = y0 <= foot + 2.2 ? foot : S.style == 3 && eave - y0 > 5 ? y0 : null;
+    const H = base == null || W < 1.7 || eave - base < 2.4 ? 0 : eave - base,
+      street = H > 0 && y0 < foot + 0.6 && out.walk;
     for (const w of walls) {
-      emit({ ...w, u0 }, W, H, S.wall, S.style + (street ? 0.25 : 0), S, B, base ?? 0);
+      const par = [W, H, S.wall, S.style + (street ? 0.25 : 0), S, B, base ?? 0];
+      const open = y0 < foot + 0.6 ? passages(w, at, n, gate) : [];
+      if (!open.length) emit({ ...w, u0 }, ...par);
+      else for (const piece of cut(w, open)) emit({ ...piece, u0 }, ...par);
       if (street) S.fronts.push([w.P, w.u0, w.u1, n]);
     }
   }
 }
+
+/** Where a passage comes out through a wall: [from, to, height] along u. */
+function passages(w, at, n, gate) {
+  const out = [];
+  let run = null;
+  for (let u = w.u0; u <= w.u1 + 0.25; u += 0.25) {
+    const [x, z] = at(Math.min(u, w.u1)),
+      h = u > w.u1 ? null : gate(x - n[0] * 0.8, z - n[2] * 0.8);
+    if (h != null) run = run ? [run[0], u, Math.max(run[2], h)] : [u, u, h];
+    else if (run) {
+      if (run[1] - run[0] > 1.2) out.push(run);
+      run = null;
+    }
+  }
+  return out;
+}
+
+/** Leaves the passages out of a wall. */
+function cut(w, open) {
+  const pieces = [];
+  let ring = w.ring;
+  const add = r => {
+    if (!r || r.length < 3) return;
+    const co = r.flat(),
+      l = Math.hypot(w.n[0], w.n[2]),
+      [ux, uz] = [w.n[2] / l, -w.n[0] / l],
+      p0 = w.P[0],
+      d0 = p0[0] * ux + p0[2] * uz;
+    const P = r.map(([u, y]) => [p0[0] + (u - d0) * ux, y, p0[2] + (u - d0) * uz]);
+    pieces.push({ ...w, P, co, ix: earcut(co) });
+  };
+  for (const [a, b, h] of open) {
+    add(side(ring, 0, a, -1));
+    const rest = side(ring, 0, a, 1);
+    if (!rest) return pieces;
+    const mid = side(rest, 0, b, -1);
+    if (mid) add(side(mid, 1, h, 1));
+    ring = side(rest, 0, b, 1);
+    if (!ring) return pieces;
+  }
+  add(ring);
+  return pieces;
+}
+
+/** The part of a ring where coordinate `k` is below (s = -1) or above (s = 1) `lim`. */
+function side(ring, k, lim, s) {
+  const out = [];
+  let p = ring[ring.length - 1];
+  for (const q of ring) {
+    const ip = (p[k] - lim) * s >= 0,
+      iq = (q[k] - lim) * s >= 0;
+    if (ip != iq) {
+      const t = (lim - p[k]) / (q[k] - p[k]);
+      out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+    }
+    if (iq) out.push(q);
+    p = q;
+  }
+  return out.length > 2 ? out : null;
+}
+
 export function styleOf(year, h, area, seed) {
   const church = (year < 1700 && h > 24) || (year < 1930 && h > 38);
   const s = church ? 3 : h < 4 ? 4 : year < 1920 ? 0 : year < 1965 ? 1 : 2;

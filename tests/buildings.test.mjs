@@ -21,7 +21,7 @@ const make = (style, ...walls) => {
 test('strips of one facade become one wall, with one width for all windows', () => {
   const [S, B] = make(0, wall(0, 4, -0.2, 9), wall(4, 10, -0.2, 9));
   assert.equal(joinWalls(S.walls).length, 1);
-  finishWalls(S, B, () => true);
+  finishWalls(S, B, () => ({ h: 0, walk: true }));
   assert.deepEqual([...new Set(B.par.filter((_, i) => i % 4 == 0))], [10]);
 });
 test('a wall that is much lower stays on its own', () => {
@@ -31,7 +31,7 @@ test('a wall that is much lower stays on its own', () => {
 test('only fronts on the street get a door', () => {
   for (const street of [true, false]) {
     const [S, B] = make(0, wall(0, 6, -0.2, 9));
-    finishWalls(S, B, () => street);
+    finishWalls(S, B, () => ({ h: 0, walk: street }));
     assert.equal(B.par[3] % 1 > 0.1, street);
     assert.equal(S.fronts.length, street ? 1 : 0);
   }
@@ -42,7 +42,19 @@ test('upper walls are blank, except on church towers', () => {
     [3, 40],
   ]) {
     const [S, B] = make(style, wall(0, 6, 40, 80));
-    finishWalls(S, B, () => false);
+    finishWalls(S, B, () => ({ h: 0, walk: false }));
     assert.equal(B.par[1], height);
+  }
+});
+
+test('a passage is left out of the wall', () => {
+  const [S, B] = make(0, wall(0, 10, -0.2, 9)),
+    gate = x => (x > 3 && x < 6 ? 4 : null);
+  finishWalls(S, B, () => ({ h: 0, walk: true }), gate);
+  // no triangle has its middle in the opening
+  for (let i = 0; i < B.pos.length; i += 9) {
+    const x = (B.pos[i] + B.pos[i + 3] + B.pos[i + 6]) / 3,
+      y = (B.pos[i + 1] + B.pos[i + 4] + B.pos[i + 7]) / 3;
+    assert.ok(!(x > 3.3 && x < 5.7 && y < 3.9), `${x}, ${y}`);
   }
 });

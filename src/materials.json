@@ -1,0 +1,99 @@
+{
+  "_": "Scans from Poly Haven (CC0). Order = layer in the texture arrays; size = metres covered.",
+  "textures": [
+    {
+      "id": "brick_wall_09",
+      "size": 2.01,
+      "by": "Rob Tuytel, Matterfield"
+    },
+    {
+      "id": "medieval_red_brick",
+      "size": 2.0,
+      "by": "Rob Tuytel"
+    },
+    {
+      "id": "brick_wall_003",
+      "size": 4.0,
+      "by": "Rob Tuytel, Dimitrios Savva"
+    },
+    {
+      "id": "white_plaster_rough_01",
+      "size": 1.0,
+      "by": "Rob Tuytel"
+    },
+    {
+      "id": "sandstone_blocks_05",
+      "size": 3.0,
+      "by": "Rob Tuytel"
+    },
+    {
+      "id": "roof_09",
+      "size": 4.0,
+      "by": "Rob Tuytel"
+    },
+    {
+      "id": "roof_slates_03",
+      "size": 3.0,
+      "by": "Rob Tuytel"
+    },
+    {
+      "id": "bitumen",
+      "size": 20.0,
+      "by": "Rob Tuytel"
+    },
+    {
+      "id": "red_brick_floor",
+      "size": 1.92,
+      "by": "Charlotte Baglioni"
+    },
+    {
+      "id": "herringbone_brick_03",
+      "size": 1.98,
+      "by": "Charlotte Baglioni"
+    },
+    {
+      "id": "brick_pavement_04",
+      "size": 2.0,
+      "by": "Charlotte Baglioni"
+    },
+    {
+      "id": "concrete_pavement_02",
+      "size": 1.8,
+      "by": "Charlotte Baglioni"
+    },
+    {
+      "id": "asphalt_02",
+      "size": 3.0,
+      "by": "Rob Tuytel"
+    },
+    {
+      "id": "leafy_grass",
+      "size": 2.0,
+      "by": "Charlotte Baglioni"
+    },
+    {
+      "id": "gravel_floor_03",
+      "size": 2.5,
+      "by": "Charlotte Baglioni"
+    },
+    {
+      "id": "brown_mud_leaves_01",
+      "size": 1.3,
+      "by": "Rob Tuytel"
+    }
+  ],
+  "skies": [
+    {
+      "id": "kloofendal_48d_partly_cloudy_puresky",
+      "for": "Afternoon"
+    },
+    {
+      "id": "belfast_sunset_puresky",
+      "for": "Evening"
+    },
+    {
+      "id": "qwantani_night_puresky",
+      "for": "Night"
+    }
+  ]
+}

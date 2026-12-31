@@ -1,0 +1,52 @@
+# Makes the finished city from open data and puts it on the branch "city". Run it by hand to refresh the data.
+name: City
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, stadsdata]
+    paths:
+      ['scripts/city/**', 'scripts/bake.mjs', 'scripts/raw.mjs', 'src/materials.json', '.github/workflows/city.yml']
+
+concurrency: { group: city, cancel-in-progress: true }
+
+jobs:
+  city:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # the raw data is kept for a month, so a change to the baker does not fetch everything again
+      - id: month
+        run: echo "now=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: raw
+          key: raw-${{ steps.month.outputs.now }}-${{ hashFiles('scripts/raw.mjs') }}
+      - run: node scripts/raw.mjs raw 677 2272 693 2285 || node scripts/raw.mjs raw 677 2272 693 2285
+      - run: node scripts/bake.mjs raw public/city
+      - name: Put it on the branch
+        run: |
+          cd public/city && git init -q -b city && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Finished city'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" city
+
+  scans:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/materials.mjs scans
+      - run: |
+          cd scans && git init -q -b scans && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Scans, made small'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" scans

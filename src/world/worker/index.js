@@ -1,21 +1,23 @@
 import { setBagBases } from './api.js';
 import { build } from './build.js';
 import { recall, store } from './cache.js';
+import { adapt, finished } from './finished.js';
 
 onmessage = async e => {
-  const { tx, ty, bases } = e.data;
+  const { tx, ty, bases, city } = e.data;
   setBagBases(bases);
   try {
-    let r = await recall(tx, ty);
+    // a finished tile, else one built here before, else a new one
+    let r = (await finished(city, tx, ty)) ?? (await recall(tx, ty));
     if (!r) {
-      r = await build({ tx, ty });
+      r = adapt(await build({ tx, ty }));
       if (!r.missing && !r.estimated) await store(tx, ty, r);
     }
-    const buffers = Object.values(r).filter(v => v?.buffer);
-    postMessage(
-      r,
-      buffers.map(v => v.buffer),
-    );
+    const buffers = new Set();
+    for (const v of Object.values(r))
+      for (const a of v?.buffer ? [v] : v && typeof v == 'object' ? Object.values(v) : [])
+        if (a?.buffer) buffers.add(a.buffer);
+    postMessage(r, [...buffers]);
   } catch (err) {
     postMessage({ tx, ty, error: String(err.message || err) });
   }

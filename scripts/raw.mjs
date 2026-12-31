@@ -92,7 +92,9 @@ const [out, ...n] = process.argv.slice(2).filter(a => a != '--all'),
   [x0, y0, x1, y1] = n.map(Number);
 await mkdir(out, { recursive: true });
 setBagBases(['https://api.3dbag.nl']);
-const layers = process.argv.includes('--all') ? await collections() : BGT_LAYERS,
+const layers = process.argv.includes('--all')
+    ? await collections()
+    : [...BGT_LAYERS, 'kunstwerkdeel_vlak', 'scheiding_vlak', 'scheiding_lijn', 'straatmeubilair', 'put'],
   todo = [];
 for (let x = x0; x <= x1; x++)
   for (let y = y0; y <= y1; y++) if (!existsSync(join(out, `${x}_${y}.json.gz`))) todo.push([x, y]);

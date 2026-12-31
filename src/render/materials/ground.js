@@ -12,6 +12,7 @@ export const ground = patch(
     else if(k==5.){C=mix(vec3(.12,.1,.06),vec3(.13,.2,.06),fbm(p*2.));}
     else if(k==6.){C=mix(vec3(.36,.33,.29),vec3(.25,.29,.15),smoothstep(.45,.62,fbm(p*.22)));C*=.88+.24*vn(p*7.);}
     else if(k==8.){C=vec3(.3,.27,.25)*(.6+.8*mix(.5,vn(p*22.),near));}
+    else if(k==12.){C=vec3(.45,.44,.41)*(.75+.35*fbm(p*2.))*mix(1.,.75,step(.96,fract((p.x+p.y)*.7)));}
     else if(k==9.){C=vec3(.45,.44,.42)*(.72+.28*step(.12,fract((p.x+p.y)*1.6)));}
     else{C=vec3(.6,.51,.36)*(.85+.3*vn(p*5.));}
     C*=.84+.3*big+.06*mid;`,

@@ -7,7 +7,7 @@ import { scene } from './render/engine.js';
 import { mats } from './render/materials/index.js';
 import { box, cyl, tint, tube } from './props/geometry.js';
 import { bikeGeo } from './props/models.js';
-import { cls } from './world/tiles.js';
+import { cls, floor } from './world/tiles.js';
 import { P } from './player/player.js';
 // Walkers on footpaths, cyclists on roads and cycleways.
 const NP = touch ? 24 : 54,
@@ -47,8 +47,10 @@ for (let i = 0; i < NP + NC; i++) {
   nBody.setColorAt(i, c.set(coats[i % 9]));
   nHead.setColorAt(i, c.set([0xe8b999, 0xc68c64, 0x8a5a3c, 0xf0c8ac, 0x5c3a26][i % 5]));
   nHair.setColorAt(i, c.set([0x2a1b12, 0x6b4a2a, 0xb08a4a, 0x111111, 0x8c8c8c][(i * 3) % 5]));
-  npcs.push({ x: 1e9, z: 0, a: 0, s: 0, t: rnd(9), bike: i >= NP });
+  npcs.push({ x: 1e9, y: 0, z: 0, a: 0, s: 0, t: rnd(9), bike: i >= NP });
 }
+// may walk there, and it is no more than a step up or down
+const level = (n, x, z) => okC(n.bike, cls(x, z)) && Math.abs(floor(x, z).h - n.y) < 0.6;
 const okC = (b, c) => (b ? c == 5 || c == 6 || c == 10 : c == 4 || c == 10);
 export function people(dt) {
   npcs.forEach((n, i) => {
@@ -62,6 +64,7 @@ export function people(dt) {
         if (okC(n.bike, cls(x, z))) {
           n.x = x;
           n.z = z;
+          n.y = floor(x, z).h;
           n.a = rnd(6.283);
           n.s = n.bike ? rnd(5, 3.4) : rnd(1.6, 0.9);
           n.on = true;
@@ -72,8 +75,8 @@ export function people(dt) {
     if (n.on) {
       const look = n.bike ? 2.6 : 0.9,
         ahead = a =>
-          okC(n.bike, cls(n.x - Math.sin(a) * look, n.z - Math.cos(a) * look)) &&
-          okC(n.bike, cls(n.x - Math.sin(a) * look * 0.5, n.z - Math.cos(a) * look * 0.5));
+          level(n, n.x - Math.sin(a) * look, n.z - Math.cos(a) * look) &&
+          level(n, n.x - Math.sin(a) * look * 0.5, n.z - Math.cos(a) * look * 0.5);
       let near = Math.hypot(n.x - P.x, n.z - P.z) < 1.3 && game.mode == 'play';
       if (!ahead(n.a)) {
         let best = null;
@@ -89,9 +92,10 @@ export function people(dt) {
       const v = near ? 0 : n.s,
         x = n.x - Math.sin(n.a) * v * dt,
         z = n.z - Math.cos(n.a) * v * dt;
-      if (okC(n.bike, cls(x, z))) {
+      if (level(n, x, z)) {
         n.x = x;
         n.z = z;
+        n.y += (floor(x, z).h - n.y) * Math.min(1, dt * 12);
         n.t += dt * v * (n.bike ? 1.6 : 4.6);
       }
     }
@@ -101,7 +105,7 @@ export function people(dt) {
     // someone who is not there: no size, under the street. Never far away: that can round to a huge triangle.
     const px = n.on ? n.x : focus.x,
       pz = n.on ? n.z : focus.z,
-      py = n.on ? 0 : -60;
+      py = n.on ? n.y : -60;
     tmp.scale.setScalar(sc);
     tmp.position.set(px, py + lift, pz);
     if (n.bike) {

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { patch, std } from './patch.js';
 import { ground } from './ground.js';
-import { quay, water } from './water.js';
+import { water } from './water.js';
+import { wall } from './wall.js';
 import { building } from './building.js';
 function glow() {
   const c = document.createElement('canvas');
@@ -24,7 +25,7 @@ export const mats = {
   ),
   ground,
   water,
-  quay,
+  wall,
   build: building,
   leaf: patch(
     std({ vertexColors: true, side: THREE.DoubleSide }),
