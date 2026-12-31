@@ -1,0 +1,74 @@
+{
+  "sections": [
+    {
+      "title": "The city",
+      "items": [
+        {
+          "name": "3DBAG",
+          "by": "tudelft3d and 3DGI",
+          "url": "https://docs.3dbag.nl/en/copyright",
+          "licence": "CC BY 4.0",
+          "changes": "Shapes, roofs, heights and build years of all buildings; cut into tiles, given invented windows, doors and colours."
+        },
+        {
+          "name": "Basisregistratie Grootschalige Topografie (BGT)",
+          "by": "Kadaster and the bronhouders, via PDOK",
+          "url": "https://www.pdok.nl/introductie/-/article/basisregistratie-grootschalige-topografie-bgt-",
+          "licence": "CC0 1.0",
+          "changes": "Ground, water, bridges, trees, lamp posts and bollards; cut into tiles."
+        },
+        {
+          "name": "PDOK Locatieserver",
+          "by": "Kadaster",
+          "url": "https://www.pdok.nl/",
+          "licence": "Public service",
+          "changes": "Address search and street names, looked up while you play."
+        }
+      ]
+    },
+    {
+      "title": "Lettering",
+      "items": [
+        {
+          "name": "Overpass",
+          "by": "The Overpass Project Authors",
+          "url": "https://github.com/RedHatOfficial/Overpass",
+          "licence": "OFL 1.1",
+          "changes": "Unchanged, served from our own site. Full licence: /licences/overpass.txt.",
+          "package": "@fontsource/overpass"
+        }
+      ]
+    },
+    {
+      "title": "Software",
+      "items": [
+        {
+          "name": "three.js",
+          "by": "three.js authors",
+          "url": "https://threejs.org/",
+          "licence": "MIT",
+          "package": "three"
+        },
+        {
+          "name": "earcut",
+          "by": "Mapbox",
+          "url": "https://github.com/mapbox/earcut",
+          "licence": "ISC",
+          "package": "earcut"
+        }
+      ]
+    },
+    {
+      "title": "Thanks",
+      "items": [
+        {
+          "name": "Ride a bike through New York",
+          "by": "its makers",
+          "url": "https://bikenyc.netlify.app/",
+          "licence": "Inspiration only",
+          "changes": "The idea. None of its code or files are used here."
+        }
+      ]
+    }
+  ]
+}

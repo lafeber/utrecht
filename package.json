@@ -1,0 +1,39 @@
+{
+  "name": "utrecht-on-foot",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "assets": "node scripts/assets.mjs",
+    "credits": "node scripts/credits.mjs",
+    "shots": "node scripts/shots.mjs",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "node --test tests/*.test.mjs && node scripts/credits.mjs --check"
+  },
+  "dependencies": {
+    "@fontsource/overpass": "^6.0.2",
+    "earcut": "^3.3.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "meshoptimizer": "^1.3.0",
+    "pixelmatch": "^8.0.0",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.6"
+  }
+}
