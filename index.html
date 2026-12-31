@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Utrecht on foot</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+    <meta
+      name="description"
+      content="Walk or cycle through the real streets of Utrecht in your browser, built from Dutch open data."
+    />
+    <script type="module" crossorigin src="./assets/index-CDwcxu_b.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/tiles-DrzxRR3A.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-CE6otJp-.css">
+  </head>
+  <body>
+    <canvas id="c" tabindex="0" aria-label="3D view of Utrecht"></canvas>
+    <div id="hud" hidden>
+      <div id="sign">Utrecht</div>
+      <div id="goal"><i></i><span></span></div>
+      <div id="task">
+        <button id="bPlaces">Places</button><button id="bBike">Take the bike</button><button id="bTime">Evening</button>
+      </div>
+      <div id="speed"></div>
+      <canvas id="map" width="352" height="352"></canvas>
+      <div id="stick" hidden><i></i></div>
+      <div id="toast" role="status"></div>
+    </div>
+    <dialog id="credits" aria-labelledby="creditsTitle">
+      <header>
+        <h2 id="creditsTitle">Credits</h2>
+        <button id="bCreditsClose">Close</button>
+      </header>
+      <div id="creditsBody"></div>
+    </dialog>
+    <aside id="panel" hidden>
+      <header>
+        <h2>Places</h2>
+        <button id="bClose">Close</button>
+      </header>
+      <form id="find">
+        <input id="q" autocomplete="off" placeholder="Any address, e.g. Twijnstraat 10" aria-label="Address" /><button
+          class="red"
+        >
+          Go
+        </button>
+      </form>
+      <p id="msg"></p>
+      <ul id="list"></ul>
+      <button class="credits">Credits</button>
+    </aside>
+    <div id="err" hidden role="alert"></div>
+    <section id="start">
+      <div>
+        <h1>Utrecht on foot</h1>
+        <p>
+          Real streets, canals, roofs, trees and lamp posts. Find the twelve places, or type an address and go look at
+          your own front door.
+        </p>
+      </div>
+      <div class="go"><button id="bWalk">Walk</button><button id="bRide">Cycle</button></div>
+      <small
+        ><span id="load">Loading the city…</span> &nbsp;WASD or arrows to move, mouse to look, Shift to run, B for the
+        bike, T for the time of day, P for places, Space for the bell, Esc to free the mouse. Windows, doors, people and
+        parked bikes are invented.<br />
+        Data: 3DBAG by tudelft3d and 3DGI (CC BY 4.0), BGT and address search by Kadaster via PDOK.
+        <button class="credits link">All credits</button></small
+      >
+    </section>
+  </body>
+</html>
