@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { patch, std } from './patch.js';
+import { NET, patch, std } from './patch.js';
 import { ground } from './ground.js';
-import { water } from './water.js';
+import { water, waterNear } from './water.js';
 import { wall } from './wall.js';
 import { building } from './building.js';
 function glow() {
@@ -25,6 +25,18 @@ export const mats = {
   ),
   ground,
   water,
+  waterNear,
+  // the bed of a canal
+  mud: patch(
+    std({}),
+    [],
+    `vec2 p=vec2(vL.x,-vL.z);C=vec3(.1,.085,.05)*scanLoose(15,p,1.);gR=1.;gE=C*uSunC*net(p*1.5,uTime)*.9*(1.-uNight);`,
+    {
+      scans: true,
+      wet: true,
+      head: NET,
+    },
+  ),
   wall,
   build: building,
   leaf: patch(
@@ -32,7 +44,7 @@ export const mats = {
     [],
     `if(C.g>C.r*1.05){float a=vn(vL.xy*7.+vL.z*5.3),b=vn(vL.zy*8.1+vL.x*4.7);if(a+b<.72)discard;C*=.55+.85*vn(vL.xz*11.+vL.y*13.);}`,
   ),
-  prop: patch(std({ vertexColors: true, roughness: 0.55 }), [], ''),
+  prop: patch(std({ vertexColors: true, roughness: 0.55 }), [], '', { wet: true }),
   lampHead: patch(std({ color: 0xfff0d0, emissive: 0xffb35c, emissiveIntensity: 0 }), [], ''),
   pool: new THREE.MeshBasicMaterial({
     color: 0xffa64d,

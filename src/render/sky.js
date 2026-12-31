@@ -18,7 +18,7 @@ export const sky = new THREE.Mesh(
     uniforms: U,
     vertexShader:
       'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 d;uniform float time,night;uniform vec3 top,hor,sunC,sunD;uniform sampler2D photo;uniform vec2 photoK;${NOISE}
+    fragmentShader: `varying vec3 d;uniform float time,night;uniform vec3 top,hor,sunC,sunD;uniform sampler2D photo;uniform vec2 photoK;uniform vec3 murk;uniform float under;${NOISE}
   void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c;float s=max(dot(n,sunD),0.);
   if(photoK.x>0.){
     // the upper half of a panorama, turned until its sun stands where ours does; light is stored as a square root
@@ -34,6 +34,7 @@ export const sky = new THREE.Mesh(
     vec2 q=n.xz/(h+.16)*1.7+time*.006;float cl=smoothstep(.46,.78,fbm(q))*smoothstep(.015,.2,h);
     c=mix(c,mix(vec3(1.),sunC,.35)*mix(1.,.09,night)*(.82+.25*fbm(q*2.+sunD.xz)),cl*.8);
   }
+  if(under>.5)c=murk*(1.+.9*n.y);
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -48,6 +49,12 @@ export const TIMES = [
   { name: 'Afternoon', el: 46, az: 215, sun: 0xfff1da, I: 3.4, top: 0x3f7fc4, hor: 0xc4dbe8, h: 1.25, n: 0, ex: 0.85 },
   { name: 'Evening', el: 11, az: 262, sun: 0xffa55c, I: 3.6, top: 0x4a74ad, hor: 0xf2cfa4, h: 1, n: 0.22, ex: 0.92 },
   { name: 'Night', el: 48, az: 150, sun: 0x9fb8ff, I: 0.7, top: 0x050a1c, hor: 0x1d2742, h: 0.5, n: 1, ex: 1.15 },
+];
+// what murky canal water looks like from within, in the light of that hour
+const MURK = [
+  [0.058, 0.066, 0.034],
+  [0.05, 0.045, 0.022],
+  [0.0035, 0.006, 0.009],
 ];
 const GAIN = [1, 0.36, 0.05]; // the photos were not taken with one and the same exposure
 const pm = new THREE.PMREMGenerator(renderer),
@@ -92,6 +99,7 @@ export function setTime(i) {
   U.top.value.set(t.top);
   U.hor.value.set(t.hor);
   U.night.value = t.n;
+  U.murk.value.setRGB(...MURK[i]);
   U.photo.value = t.photo ?? null;
   U.photoK.value.set(t.k ?? 0, t.turn ?? 0);
   setSun(t.sun, t.I * 1.3);

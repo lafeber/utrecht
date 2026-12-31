@@ -4,34 +4,49 @@ import { NOISE } from '../noise.js';
 import { sun } from '../sun.js';
 import { BEND, S, SCAN } from '../scans.js';
 
-// Haze thickens with distance, lies low, and glows towards the sun.
-const HAZE = `{vec3 vd=normalize((vec4(-vViewPosition,0.)*viewMatrix).xyz);float hz=1.-exp(-vFogDepth*.00045*exp(-max(vd.y,0.)*6.));
-  float f=max(hz,smoothstep(fogNear,fogFar,vFogDepth));vec3 fc=fogColor+uSunC*pow(max(dot(vd,uSunD),0.),6.)*.22*(1.-uNight*.9);gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,f);}`;
+// Haze thickens with distance, lies low, and glows towards the sun. Water is murky: what lies below it fades quickly.
+const HAZE = `{vec3 rel=(vec4(-vViewPosition,0.)*viewMatrix).xyz;float ds=max(length(rel),1e-4);vec3 vd=rel/ds;float hz=1.-exp(-vFogDepth*.00045*exp(-max(vd.y,0.)*6.));
+  float f=max(hz,smoothstep(fogNear,fogFar,vFogDepth));vec3 fc=fogColor+uSunC*pow(max(dot(vd,uSunD),0.),6.)*.22*(1.-uNight*.9);gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,f);
+  float wy=cameraPosition.y+rel.y;
+  if(uUnder>.5){float q=wy>uLevel?ds*clamp((uLevel-cameraPosition.y)/max(rel.y,1e-3),0.,1.):ds;
+    // shafts of light that stand towards the sun
+    vec3 sd=normalize(uSunD+vec3(0.,.8,0.)),a=normalize(cross(sd,vec3(.3,.1,.9)));vec2 sh=vec2(dot(vd,a),dot(vd,cross(sd,a)))/max(.25,1.+dot(vd,sd));
+    float ray=vn(sh*9.+uTime*.12)*vn(sh*17.-uTime*.09)*smoothstep(-.4,.9,dot(vd,sd));
+    gl_FragColor.rgb=mix(uMurk*(.75+1.1*smoothstep(-.7,1.,vd.y)+3.2*ray*ray*(1.-uNight)),gl_FragColor.rgb,exp(-q*.3));}
+  #ifdef WET
+  else if(wy<uLevel)gl_FragColor.rgb=mix(uMurk,gl_FragColor.rgb,exp(-ds*(uLevel-wy)/max(-rel.y,1e-3)*1.5));
+  #endif
+  }`;
+/** Sunlight thrown up by the water: a net of bright lines that never lies still. */
+export const NET = `float net(vec2 p,float t){vec2 q=p;float s=0.;for(int i=0;i<3;i++){q+=vec2(sin(q.y*1.9+t*1.1+float(i)),cos(q.x*1.7-t*.9+float(i)*2.));s+=abs(sin(q.x)+cos(q.y))*.5;}return pow(max(0.,1.-s/2.1),3.)*3.;}`;
 
-export function patch(m, attrs, frag, { scans = false } = {}) {
+export function patch(m, attrs, frag, { scans = false, wet = false, vertex = '', bend = '', head = '' } = {}) {
   if (scans) frag = `gBump=1.;gS=gQ=vec2(0.);${frag}`;
   const base = m.onBeforeCompile; // the shadow steps
-  m.customProgramCacheKey = () => frag;
+  m.customProgramCacheKey = () => frag + vertex + bend + wet;
   m.onBeforeCompile = s => {
     base(s);
     s.uniforms.uSunD = U.sunD;
     s.uniforms.uSunC = U.sunC;
     s.uniforms.uNight = U.night;
     s.uniforms.uTime = U.time;
+    s.uniforms.uLevel = U.level;
+    s.uniforms.uMurk = U.murk;
+    s.uniforms.uUnder = U.under;
     if (scans) Object.assign(s.uniforms, S);
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\n${attrs.map(([t, n]) => `attribute ${t} ${n};${n == 'aP' ? 'flat ' : ''}varying ${t} v_${n};`).join('')}varying vec3 vL;`,
+        `#include <common>\n${attrs.map(([t, n]) => `attribute ${t} ${n};${n == 'aP' ? 'flat ' : ''}varying ${t} v_${n};`).join('')}varying vec3 vL;${head}`,
       )
       .replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\nvL=position;${attrs.map(([, n]) => `v_${n}=${n};`).join('')}`,
+        `#include <begin_vertex>\nvL=position;${attrs.map(([, n]) => `v_${n}=${n};`).join('')}${vertex}`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\n${attrs.map(([t, n]) => `${n == 'aP' ? 'flat ' : ''}varying ${t} v_${n};`).join('')}varying vec3 vL;uniform float uNight,uTime;uniform vec3 uSunD,uSunC;float gR,gBump;vec3 gE;${NOISE}${scans ? SCAN : ''}
+        `${wet ? '#define WET\n' : ''}#include <common>\n${attrs.map(([t, n]) => `${n == 'aP' ? 'flat ' : ''}varying ${t} v_${n};`).join('')}varying vec3 vL;uniform float uNight,uTime,uLevel,uUnder;uniform vec3 uSunD,uSunC,uMurk;float gR,gBump;vec3 gE;${NOISE}${scans ? SCAN : ''}${head}
       float brick(vec2 p,vec2 s,float j,out float id){p.y/=s.y;float r=floor(p.y);p.x=p.x/s.x+mod(r,2.)*.5;id=h21(vec2(floor(p.x),r));vec2 f=fract(p),w=vec2(j)/s;vec2 a=smoothstep(vec2(0.),w,f)*smoothstep(vec2(0.),w,1.-f);return a.x*a.y;}`,
       )
       .replace(
@@ -39,7 +54,7 @@ export function patch(m, attrs, frag, { scans = false } = {}) {
         `#include <color_fragment>\n{gR=roughness;gE=vec3(0.);vec3 C=diffuseColor.rgb;${frag}\ndiffuseColor.rgb=C;}`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gR;')
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${scans ? BEND : ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${scans ? BEND : ''}${bend}`)
       .replace('#include <fog_fragment>', HAZE)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gE;');
   };

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { RES, T, WATER_Y } from '../config.js';
+import { DEPTH, RES, T, WATER_Y } from '../config.js';
 import { $, touch } from '../dom.js';
 import { focus, origin, toRD } from '../state.js';
 import { scene } from '../render/engine.js';
 import { mats } from '../render/materials/index.js';
+import { waters } from '../render/mirror.js';
 import { G } from '../props/models.js';
 import { miniTile } from '../ui/map.js';
 import { toast } from '../ui/toast.js';
@@ -97,7 +98,14 @@ function got(w, d) {
       g.add(m);
     };
   add(surface(d.ground, mats.ground, { p: 3, n: 3, k: 1 }, false));
-  add(surface(d.water, mats.water, { p: 3 }, false, { up: true }));
+  const water = surface(d.water, mats.water, { p: 3 }, false, { up: true });
+  if (water) {
+    add(water);
+    waters.add(water);
+    const bed = new THREE.Mesh(water.geometry, mats.mud);
+    bed.position.y = -DEPTH;
+    add(bed);
+  }
   add(surface(d.walls, mats.wall, { p: 3, n: 3, u: 2, a: 3 }, true));
   add(surface(d.build, mats.build, { p: 3, n: 3, c: 3, u: 2, a: 4 }, true));
   const col = new THREE.Color();
@@ -141,6 +149,7 @@ function got(w, d) {
     lowH: d.lowH,
     up: d.up,
     upH: d.upH,
+    ladders: d.ladders,
     map: miniTile(d.low, d.up),
     n: d.count,
   });
@@ -153,6 +162,7 @@ export function place(t) {
 function dispose(group) {
   scene.remove(group);
   group.traverse(o => {
+    waters.delete(o);
     if (o.isInstancedMesh) o.dispose();
     else if (o.isMesh) o.geometry.dispose();
   });
@@ -217,8 +227,11 @@ export function floor(x, z, y = 1e3) {
 }
 /** The highest step someone can take. */
 const STEP = 0.8;
-const blocked = (x, z, y) => {
+const blocked = (x, z, y, wet, over) => {
   const { c, h } = floor(x, z, y);
+  if (c == 1 && wet) return false;
+  // whoever jumps gets over a railing, but only where there is water behind it
+  if (c == 12 && over) return h > y + 0.3 || !over(x, z);
   return c == 1 || c == 9 || c == 12 || c == -1 || h > y + STEP;
 };
 export function free(x, z, ok = c => c == 4 || c == 5 || c == 10 || c == 6) {
@@ -231,9 +244,34 @@ export function free(x, z, ok = c => c == 4 || c == 5 || c == 10 || c == 6) {
     }
   return null;
 }
-export function hit(x, z, y, r = 0.35) {
-  for (let i = 0; i < 8; i++) if (blocked(x + Math.cos(i * 0.785) * r, z + Math.sin(i * 0.785) * r, y)) return true;
+/** Whether someone at (x, z) and height y touches something. wet: may go into the water; over: may get over a railing here. */
+export function hit(x, z, y, r = 0.35, wet = false, over = null) {
+  for (let i = 0; i < 8; i++)
+    if (blocked(x + Math.cos(i * 0.785) * r, z + Math.sin(i * 0.785) * r, y, wet, over)) return true;
   return false;
+}
+/** Which way out of what someone at (x, z) is stuck in, as a direction. */
+export function out(x, z, y, r = 0.35) {
+  let a = 0,
+    b = 0;
+  for (let i = 0; i < 8; i++) {
+    const c = Math.cos(i * 0.785),
+      s = Math.sin(i * 0.785);
+    if (blocked(x + c * r, z + s * r, y, true)) ((a -= c), (b -= s));
+  }
+  const l = Math.hypot(a, b) || 1;
+  return [a / l, b / l];
+}
+/** Ladders near a spot: [x, z] in the world. Undefined where the tile knows of none, because it was built live. */
+export function ladders(x, z) {
+  const a = at(x, z);
+  if (!a?.[0].ladders) return undefined;
+  const out = [];
+  for (const t of tiles.values())
+    if (t.ladders && t.group)
+      for (let i = 0; i < t.ladders.length; i += 4)
+        out.push([t.ladders[i] + t.group.position.x, t.ladders[i + 1] + t.group.position.z]);
+  return out;
 }
 
 /** How many tiles to load in each direction around the focus. */
