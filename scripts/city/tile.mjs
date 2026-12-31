@@ -8,11 +8,19 @@ import { inPoly } from '../../src/world/worker/polygons.js';
 import { pack } from '../../src/world/format.js';
 import { cell, distance, HOLE, N, sample, scan } from './grid.mjs';
 import { drape, edges } from './mesh.mjs';
+import { clip, cutLine, facade } from './facade.mjs';
 import { gather, terrain } from './terrain.mjs';
 
 const H = T / 2,
   STONE = 12; // ground kind of copings
 const WALL = { quay: 0, cellar: 1, brick: 2, bridge: 3, vault: 4, fence: 5, passage: 6 };
+
+/** The 20th, 50th and 80th in a hundred. */
+const spread = v => {
+  v = v.filter(h => h != HOLE).sort((a, b) => a - b);
+  return [0.2, 0.5, 0.8].map(q => v[Math.floor(v.length * q)] ?? 0);
+};
+const ARCADE = 4.5; // metres a house may reach out over the pavement; what goes on further is a cellar below the street
 
 export function bake(dir, tx, ty) {
   const g = gather(dir, tx, ty);
@@ -128,7 +136,10 @@ export function bake(dir, tx, ty) {
     return { f, V, root, rings };
   });
   // The cellars of the canal houses run on below the street, out to the wharf. The BGT knows where that street is; the
-  // height of the building there says nothing, as it is often that of a tree.
+  // height of the building there says nothing, as it is often that of a tree. When a building only reaches a
+  // few metres over a street, or the AHN could not see the ground there, the house is above: an arcade.
+  const covered = distance(i => g.dtm[i] != HOLE),
+    street = new Uint8Array(N * N);
   for (const f of [
     ...L('wegdeel'),
     ...L('begroeidterreindeel'),
@@ -136,9 +147,62 @@ export function bake(dir, tx, ty) {
     ...L('scheiding_vlak'),
     ...L('kunstwerkdeel_vlak'),
   ])
-    scan(f.rings, i => {
-      if (t.wet[i] < 16) foot[i] = 0;
-    });
+    scan(f.rings, i => (street[i] = t.wet[i] < 16 && covered[i] < 1 ? 1 : 0));
+  for (const house of own) {
+    const { rings } = house,
+      cells = [];
+    house.lines = [];
+    for (const r of rings) scan(r, i => cells.push(i));
+    const todo = new Set(cells.filter(i => street[i]));
+    if (!todo.size) continue;
+    // walk out from the house, ring by ring, to see how far each part reaches
+    const depth = new Map();
+    let edge = cells.filter(i => !street[i]);
+    for (let d = 0.5; edge.length; d += 0.5) {
+      const next = [];
+      for (const i of edge)
+        for (const j of [i - 1, i + 1, i - N, i + N])
+          if (todo.has(j) && !depth.has(j)) {
+            depth.set(j, d);
+            next.push(j);
+          }
+      edge = next;
+    }
+    while (todo.size) {
+      const part = [todo.values().next().value];
+      todo.delete(part[0]);
+      let far = 0;
+      for (let k = 0; k < part.length; k++) {
+        far = Math.max(far, depth.get(part[k]) ?? Infinity);
+        for (const j of [part[k] - 1, part[k] + 1, part[k] - N, part[k] + N])
+          if (todo.has(j)) {
+            todo.delete(j);
+            part.push(j);
+          }
+      }
+      if (far <= 1.5) continue;
+      const y = part.reduce((a, i) => a + t.fields.street[i] / part.length, 0),
+        clear = () => part.forEach(i => (foot[i] = 0));
+      if (spread(part.map(i => g.dsm[i]))[0] > y + 2.5) {
+        // the AHN sees something up there too: a real overhang if it is not too deep, else trees above a cellar
+        if (far > ARCADE) clear();
+        continue;
+      }
+      if (spread(part.map(i => roof[i]))[1] < y + 2.5) {
+        clear();
+        continue;
+      }
+      const spot = i => [((i % N) + 0.5) / 2 - N / 4, N / 4 - (Math.floor(i / N) + 0.5) / 2],
+        line = cutLine(
+          cells.filter(i => !street[i]).map(spot),
+          part.map(spot),
+          part.filter(i => depth.get(i) == 0.5).map(spot),
+        );
+      if (line) house.lines.push(line);
+      // a round front has no such line: such a house keeps its shape, and one walks below it
+      if (line || far > 2 * ARCADE) clear();
+    }
+  }
   for (let i = 0; i < foot.length; i++)
     if (foot[i] && roof[i] != HOLE && roof[i] < t.fields.street[i] + 1.3 && t.wet[i] < 30) foot[i] = 0;
   // A road that runs on well inside a footprint is a passage, such as the one below the Domtoren.
@@ -471,7 +535,7 @@ export function bake(dir, tx, ty) {
     return lo == 99 ? at('street', x, n) : lo;
   };
   const styles = [];
-  for (const [k, { f, V, root, rings }] of own.entries()) {
+  for (const [k, { f, V, root, rings, lines }] of own.entries()) {
     if (seen.has(f.id)) continue;
     seen.add(f.id);
     const r = rings[0]?.[0] ?? V;
@@ -499,21 +563,25 @@ export function bake(dir, tx, ty) {
         sh.forEach((face, fi) => {
           const s = vals?.[si]?.[fi];
           if (s != null && q.semantics.surfaces[s]?.type == 'GroundSurface') return;
+          const roofed = q.semantics?.surfaces[s]?.type == 'RoofSurface';
+          let ring = face.map(r => r.map(i => P[i]));
+          for (const line of lines ?? []) {
+            const cuts = roofed ? [] : null;
+            ring = ring.map(r => clip(r, line, cuts)).filter(Boolean);
+            if (cuts?.length)
+              for (const r of facade(cuts, line, (x, n) => around(x + line.nx, n + line.ny) - 0.35)) surface([r], S, B);
+            if (!ring.length) return;
+          }
           // leave out what lies below the street: the cellars
-          const m = face[0].reduce(
-              (a, i) => [a[0] + V[i][0] / face[0].length, a[1] + V[i][1] / face[0].length, Math.max(a[2], V[i][2])],
+          const m = ring[0].reduce(
+              (a, p) => [a[0] + p[0] / ring[0].length, a[1] - p[2] / ring[0].length, Math.max(a[2], p[1])],
               [0, 0, -99],
             ),
             c = cell(m[0], m[1]);
           // a facade may stand a little outside what is left of the footprint: the BGT and 3DBAG differ by a metre or two
-          const roofed = q.semantics?.surfaces[s]?.type == 'RoofSurface';
           const inHouse = c >= 0 && byHouse[c] < (roofed || m[2] < t.fields.street[c] + 1.3 ? 0.8 : 3);
           if (c >= 0 && !inHouse && t.wet[c] < 30) return;
-          surface(
-            face.map(r => r.map(i => P[i])),
-            S,
-            B,
-          );
+          surface(ring, S, B);
         }),
       );
     }
