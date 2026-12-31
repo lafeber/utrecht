@@ -10,6 +10,8 @@ import { cell, distance, HOLE, N, sample, scan } from './grid.mjs';
 import { drape, edges } from './mesh.mjs';
 import { clip, cutLine, facade } from './facade.mjs';
 import { roofColour } from './photo.mjs';
+import { DOM } from '../../src/world/landmarks.js';
+import { DOM_FAR, DOMKERK, domtoren, gothic } from './landmarks.mjs';
 import { gather, terrain } from './terrain.mjs';
 import { dress, roofs, Trim } from './trim.mjs';
 
@@ -232,6 +234,18 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
   }
   const byPassage = distance(i => seed[i] == 2);
   for (let i = 0; i < pass.length; i++) pass[i] = roads[i] && foot[i] && byPassage[i] < 1.9 ? 1 : 0;
+  // the passage below the Domtoren is in its model: five metres wide, straight through
+  const dom = [DOM.x - g.cx, DOM.y - g.cy];
+  for (let i = 0; i < pass.length; i++) {
+    const x = ((i % N) + 0.5) / 2 - N / 4 - dom[0],
+      n = N / 4 - (Math.floor(i / N) + 0.5) / 2 - dom[1],
+      a = x * Math.cos(DOM.turn) + n * Math.sin(DOM.turn),
+      b = n * Math.cos(DOM.turn) - x * Math.sin(DOM.turn);
+    if (Math.abs(a) > 9.9 || Math.abs(b) > 9.9) continue;
+    pass[i] = 0;
+    foot[i] = Math.abs(b) < 2.5 ? 0 : 1;
+    if (!foot[i] && !code[i]) ((code[i] = 4), (height[i] = t.fields.street[i]));
+  }
   for (let i = 0; i < foot.length; i++) if (foot[i] && !pass[i]) ((code[i] = 9), (top[i] = 0), (topH[i] = HOLE));
   const PASS = 4.4; // clear height
   // Spots the BGT leaves open, mostly on top of cellars: pave them at street height.
@@ -577,9 +591,24 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
       hi = Math.max(hi, v[2]);
       lo = Math.min(lo, v[2]);
     }
+    // 3DBAG took the walls of the Domtoren for the roofs of the small houses against it
+    if (!f.id.endsWith(DOM.pand) && Math.hypot(x - dom[0], n - dom[1]) < 22) {
+      const most = at('street', x, n) + 11;
+      for (const v of V) v[2] = Math.min(v[2], most);
+      hi = Math.min(hi, most);
+    }
     const S = styleOf(+root.attributes?.oorspronkelijkbouwjaar || 1950, hi - at('street', x, n), 0, strHash(f.id));
+    if (f.id.endsWith(DOM.pand)) {
+      const y = at('street', dom[0] + 14, dom[1] + 4);
+      domtoren(trim, B, [dom[0], -dom[1]], y, S.seed);
+      S.dom = y;
+      styles[k] = S;
+      count++;
+      continue;
+    }
     S.groups = [];
     S.roofs = [];
+    S.church = f.id.endsWith(DOMKERK);
     if (uses) S.use = uses.get(f.id.replace(/\D/g, '').slice(-16)) ?? 0;
     if (photos) {
       const px = [[], []];
@@ -676,6 +705,15 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
           terrace.push(p[0], p[2], Math.atan2(g.n[0], g.n[2]), o.h);
       }
     roofs(trim, S, S.roofs);
+    if (S.church)
+      gothic(
+        trim,
+        S.groups.flatMap(g => g.walls.map(w => ({ ring: w.P, n: g.n }))),
+        (x, z) => {
+          const i = cell(x, -z);
+          return i < 0 || roof[i] == HOLE ? null : roof[i];
+        },
+      );
   }
   // inside the passages: walls and a ceiling
   for (const f of L('wegdeel')) {
@@ -787,6 +825,27 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
     const S = styles[k],
       r = rings[0]?.[0];
     if (!S || !r) return;
+    if (S.dom != null) {
+      for (const [w, h0, h1, m] of DOM_FAR) {
+        const n = far.p.length / 3,
+          pts = Array.from({ length: m }, (_, i) => {
+            const a = DOM.turn + ((i + 0.5) / m) * 2 * Math.PI,
+              q = w / Math.cos(Math.PI / m);
+            return [dom[0] + Math.cos(a) * q, dom[1] + Math.sin(a) * q];
+          });
+        for (const h of [h0, h1])
+          for (const p of pts) {
+            far.p.push(Math.round(p[0] * 10), Math.round((S.dom + h) * 10), Math.round(-p[1] * 10));
+            far.c.push(...(w < 6 ? [122, 116, 100] : [92, 74, 56]));
+          }
+        for (let i = 0; i < m; i++) {
+          const j = (i + 1) % m;
+          far.i.push(n + i, n + j, n + m + i, n + m + i, n + j, n + m + j);
+          if (i > 1) far.i.push(n + m, n + m + i - 1, n + m + i);
+        }
+      }
+      return;
+    }
     const line = r.filter((p, i) => {
       const a = r[(i + r.length - 1) % r.length],
         b = r[(i + 1) % r.length],
@@ -841,6 +900,31 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
       t: new Int16Array(tops.map(Math.round)),
     },
   };
+
+  // the gallery of the Domtoren: a floor high above the street, between the parapet and the lantern
+  if (own.some((o, k) => styles[k]?.dom != null)) {
+    const y = styles.find(S => S?.dom != null).dom + DOM.gallery,
+      c = Math.cos(DOM.turn),
+      s = Math.sin(DOM.turn);
+    for (let i = 0; i < top.length; i++) {
+      const x = ((i % N) + 0.5) / 2 - N / 4 - dom[0],
+        n = N / 4 - (Math.floor(i / N) + 0.5) / 2 - dom[1],
+        a = x * c + n * s,
+        b = n * c - x * s,
+        m = Math.max(Math.abs(a), Math.abs(b));
+      if (m > DOM.half) continue;
+      const w = Math.PI / 4,
+        t = Math.atan2(b, a),
+        d = Math.hypot(a, b),
+        q = t - w * Math.round(t / w), // from the middle of a side of the lantern
+        e = t - w * (Math.floor(t / w) + 0.5); // from its corner
+      top[i] =
+        m > DOM.half - 0.45 || d * Math.cos(q) < 4.9 || (d * Math.cos(e) < 6.1 && Math.abs(d * Math.sin(e)) < 0.5)
+          ? 12
+          : 4;
+      topH[i] = y;
+    }
+  }
 
   // --- pack it all
   const low = new Uint8Array(RES * RES),

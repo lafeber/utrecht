@@ -255,7 +255,8 @@ export function free(x, z, ok = c => c == 4 || c == 5 || c == 10 || c == 6) {
       const a = (i / (6 + r * 2)) * 6.283,
         X = x + Math.cos(a) * r,
         Z = z + Math.sin(a) * r;
-      if (ok(cls(X, Z)) && !hit(X, Z, floor(X, Z).h, 0.9)) return [X, Z];
+      // not on top of a tower
+      if (ok(cls(X, Z)) && floor(X, Z).h - floor(X, Z, -1e3).h < 20 && !hit(X, Z, floor(X, Z).h, 0.9)) return [X, Z];
     }
   return null;
 }

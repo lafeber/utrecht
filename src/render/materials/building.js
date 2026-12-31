@@ -13,19 +13,25 @@ export const building = patch(
       // which brick: rough hand-made ones on old houses, neat ones on later ones, plaster on the light ones
       float light=step(.68,min(C.r,min(C.g,C.b))),pick=fract(sd*53.7);vec3 N=normalize(cross(dFdx(vL),dFdy(vL)));vec2 at=q+vec2(floor(sd*97.)*.37,0.);
       if(st==3.){C*=scan(4,at,.7);gBump=1.2;}
+      else if(st==5.){vec3 s=scan(1,at,1.15);C*=mix(vec3(dot(s,vec3(.3,.6,.1))),s,.45);gBump=1.4;}
       else if(light>.5){vec3 s=scan(3,at,1.7);C*=mix(1.,dot(s,vec3(.333)),.45);gBump=.6;}
       else{vec3 s=st<.5?(pick<.55?scan(1,at,1.):scan(0,at,1.)):st<1.5?(pick<.6?scan(8,at,1.):scan(0,at,1.)):(pick<.5?scan(2,at,.28):scan(8,at,1.));
         C*=mix(vec3(dot(s,vec3(.3,.6,.1))),s,.75);gBump=1.3;}
       // weather: large blotches, rain streaks below the eaves, a dark foot, moss to the north
       C*=.84+.32*fbm(q*.55+sd*40.);float eav=H>.5?smoothstep(2.6,.0,H-q.y):0.;C*=1.-.3*eav*smoothstep(.35,.75,fbm(vec2(q.x*3.1+sd*20.,q.y*.25)));
       C*=mix(.66,1.,smoothstep(-.1,.9,q.y+.5*fbm(q*vec2(1.7,.6))-.25));C=mix(C,vec3(.1,.13,.06),smoothstep(1.6,.0,q.y)*smoothstep(.5,.7,fbm(q*2.3+sd*9.))*max(0.,-N.z)*.55);
-      if(st==3.){ // gothic: tall pointed openings and buttresses
-        float n=max(1.,floor(W/4.2)),bw=W/n,x=(fract(q.x/bw)-.5)*bw,tier=max(9.,H/max(1.,floor(H/19.))),y=mod(q.y,tier);
+      if(st==5.||st==3.&&H<.5){gE+=vec3(1.,.72,.38)*uNight*.13*exp(-q.y*.018);C*=.85+.25*fbm(q*vec2(.5,.12));}
+      else if(st==3.){ // gothic: tall pointed openings and buttresses
+        float n=max(1.,floor(W/4.2)),bw=W/n,x=(fract(q.x/bw)-.5)*bw,x0=x,tier=max(9.,H/max(1.,floor(H/19.))),y=mod(q.y,tier);
         float half_=bw*.27,sp=tier*.72,o=half_*sqrt(clamp(1.-pow(max(y-sp,0.)/(half_*1.9),2.),0.,1.));
-        float in_=smoothstep(px,-px,abs(x)-o)*step(2.6,y)*step(.5,H)*step(2.,W);
+        float in_=smoothstep(px,-px,abs(x)-o)*step(2.6,y)*step(2.,W);
+        // the glass lies half a metre back; what shows beside it is the splay
+        vec3 toF=(vec4(-vViewPosition,0.)*viewMatrix).xyz;vec3 Nw=N*(dot(N,toF)>0.?-1.:1.),Uw=normalize(vec3(Nw.z,0.,-Nw.x)+vec3(0.,0.,1e-5));
+        vec2 k=clamp(vec2(dot(toF,Uw),toF.y)/max(-dot(toF,Nw),1e-3),-4.,4.)*.5*(1.-smoothstep(.05,.2,px));x+=k.x;y+=k.y;
+        float o2=half_*sqrt(clamp(1.-pow(max(y-sp,0.)/(half_*1.9),2.),0.,1.)),splay=max(step(o2,abs(x)),step(y,2.6));
         float tr=smoothstep(.05,.09,abs(mod(x+half_/3.,half_*.667)-half_*.333))*smoothstep(.05,.1,abs(fract(y*.32)-.5));
-        C=mix(C,mix(vec3(.4,.36,.3),vec3(.035,.045,.06),tr),in_);gR=mix(gR,.25,in_*tr);gS*=1.-in_;
-        C*=mix(.72,1.,smoothstep(.0,.35,abs(abs(x)-bw*.5)));gE+=vec3(1.,.72,.38)*uNight*.13*(1.-in_)*exp(-q.y*.035);
+        C=mix(C,mix(vec3(.4,.36,.3),vec3(.035,.045,.06),tr*(1.-splay))*mix(1.,.62,splay),in_);gR=mix(gR,.15,in_*tr*(1.-splay));gS*=1.-in_;
+        C*=mix(.72,1.,smoothstep(.0,.35,abs(abs(x0)-bw*.5)));gE+=vec3(1.,.72,.38)*uNight*.13*(1.-in_)*exp(-q.y*.035);
       }else if(H>.5){
         float mo=step(1.5,st),bwT=mix(mix(1.55,2.1,step(.5,st)),2.7,mo),n=max(1.,floor(W/bwT)),bw=W/n,fl=max(1.,floor(H/mix(3.25,2.95,step(.5,st))+.25)),fh=H/fl;
         vec2 cell=vec2(floor(q.x/bw),floor(q.y/fh));vec2 c=vec2((fract(q.x/bw)-.5)*bw,q.y-cell.y*fh);

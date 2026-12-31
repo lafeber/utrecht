@@ -25,6 +25,7 @@ import { drawFloats, gather, stepFloats } from './water/float.js';
 import { updateWater, waterHeight } from './water/index.js';
 import { updateSpecks, updateSplash } from './water/splash.js';
 import { unseen } from './render/mirror.js';
+import { stairs } from './player/tower.js';
 import { hud, streetName } from './ui/hud.js';
 import './ui/credits.js';
 
@@ -105,6 +106,7 @@ function frame(now) {
         tH = 0.1;
         hud(sp);
         streetName();
+        stairs();
       }
     }
     // slow machine: first fewer pixels, then no ambient occlusion and bloom, then fewer pixels again

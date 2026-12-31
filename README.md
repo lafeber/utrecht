@@ -42,6 +42,10 @@ node scripts/extra.mjs extra 682 2278 684 2280   # aerial photo and uses of buil
 node scripts/bake.mjs raw public/city extra
 ```
 
+## Facades, roofs and landmarks
+
+Windows are one flat triangle each, but the shader follows the line of sight into the wall: to the frame, the glass and a room behind it. What sticks out (gables, cornices, awnings, chimneys, dormers) is made by `scripts/city/trim.mjs`, after the age, size and use of each building. The Domtoren is a model of its own in `scripts/city/landmarks.mjs`; stand near it and press E to go up.
+
 ## Water
 
 Around the player lies a square of 32 by 32 m with live waves, in cells of 12.5 cm and steps of 1/60 s (`src/water/field.js`). `waterHeight(x, z, t)` gives the height anywhere; the picture, the swimmer, the sloops and the ducks all use it. Reflections are a second, half-size picture of the scene from below the water; a slow machine gives that up first. Phones reflect only the sky. The depth is a guess: `DEPTH` in `src/config.js`.
@@ -59,7 +63,7 @@ Brick, tiles, paving, grass and skies are photographs from Poly Haven, listed in
 
 ## Test views
 
-Eleven fixed spots, listed in `src/shots.json`, always look the same for the same code and map data. Open one with `/?shot=domplein`, or photograph them all with `npm run build && npm run shots` (needs Chrome). On every pull request a workflow puts them side by side with the previous version; the pictures live on the `test-views` branch.
+Sixteen fixed spots, listed in `src/shots.json`, always look the same for the same code and map data. Open one with `/?shot=domplein`, or photograph them all with `npm run build && npm run shots` (needs Chrome). On every pull request a workflow puts them side by side with the previous version; the pictures live on the `test-views` branch.
 
 ## Data
 

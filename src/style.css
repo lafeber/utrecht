@@ -196,6 +196,23 @@ input:focus-visible {
   border-radius: 50%;
   touch-action: none;
 }
+#climb {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+}
+#fade {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+#fade.on {
+  opacity: 1;
+}
 #toast {
   position: absolute;
   left: 50%;
