@@ -3,8 +3,9 @@ import shots from './shots.json';
 import { focus, game, origin } from './state.js';
 import { random } from './seed.js';
 import { camera, renderer, scene, size } from './render/engine.js';
-import { setTime, sky } from './render/sky.js';
+import { loadSky, setTime, sky } from './render/sky.js';
 import { aimSun } from './render/sun.js';
+import { loadScans } from './render/scans.js';
 import { draw } from './render/post.js';
 import { far, loadFar } from './world/far.js';
 import { beyond } from './world/beyond.js';
@@ -26,6 +27,7 @@ export async function takeShot(name) {
   size();
   setTime(shot.time ?? 0);
 
+  const scans = loadScans();
   let failed;
   for (;;) {
     stream();
@@ -42,7 +44,7 @@ export async function takeShot(name) {
   }
   random.reset();
   for (let i = 0; i < 240; i++) people(1 / 30);
-  await loadFar();
+  await Promise.all([loadFar(), scans, loadSky(game.tod)]);
   scene.fog.near = far.ready ? 1100 : radius > 2 ? 300 : 110;
   scene.fog.far = far.ready ? 3200 : radius * 200 + (radius > 2 ? 250 : 90);
   sky.position.copy(camera.position);

@@ -47,6 +47,10 @@ node scripts/bake.mjs raw public/city
 3. Run `npm run assets` and `npm run credits`, and commit the results. `npm test` fails if a file has no credit.
 4. Use it with `loadModel('name')` or `loadTexture('name')` from `src/render/assets.js`.
 
+## Scanned surfaces and skies
+
+Brick, tiles, paving, grass and skies are photographs from Poly Haven, listed in `src/materials.json`. Their order there is the number the shaders use in `scan(number, ...)`. To change one: edit the list, credit it in `src/credits.json` and run `node scripts/materials.mjs`, which fetches everything and writes `src/assets/scans/`. Until the scans are in, the game shows every surface in its mean colour.
+
 ## Test views
 
 Nine fixed spots, listed in `src/shots.json`, always look the same for the same code and map data. Open one with `/?shot=domplein`, or photograph them all with `npm run build && npm run shots` (needs Chrome). On every pull request a workflow puts them side by side with the previous version; the pictures live on the `test-views` branch.

@@ -8,15 +8,14 @@ export const wall = patch(
     ['vec2', 'aU'],
     ['vec3', 'aP'],
   ],
-  `vec2 q=v_aU;float ty=floor(v_aP.x+.5),H=v_aP.y,sd=v_aP.z,id=0.,px=length(fwidth(q));float near=1.-smoothstep(.02,.12,px);
+  `vec2 q=v_aU;float ty=floor(v_aP.x+.5),H=v_aP.y,sd=v_aP.z,px=length(fwidth(q));
   if(ty==5.){ // railing: a rail, a bar and posts
     float post=smoothstep(.03+px,.02,abs(fract(q.x/2.+.5)-.5)*2.),bar=smoothstep(.012+px*.5,.006,abs(fract(q.x/.14)-.5)*.14);
     float rail=max(smoothstep(.028+px,.02,abs(q.y-.98)),smoothstep(.02+px,.012,abs(q.y-.14)));
     if(max(max(post,rail),bar*(1.-smoothstep(.02,.06,px)))<.5&&(px<.05||q.y<.9))discard;C=vec3(.055,.075,.065);gR=.45;
   }else{
-    float b=brick(q,vec2(.22,.065),.01,id);
-    vec3 red=mix(vec3(.36,.215,.17),vec3(.42,.29,.22),step(.5,fract(sd*7.3)));
-    C=red*mix(1.,.72+.56*id,near)*mix(1.,mix(1.3,1.,b),near);
+    vec3 red=mix(vec3(.3,.165,.12),vec3(.34,.225,.165),step(.5,fract(sd*7.3)));vec3 s=ty==0.||ty==3.||fract(sd*3.1)>.5?scan(1,q,1.):scan(0,q,1.);
+    C=red*mix(vec3(dot(s,vec3(.3,.6,.1))),s,.75);gBump=1.4;
     C*=.7+.55*fbm(vL.xz*.6+vL.y*.7);C=mix(C,vec3(.42,.38,.33),smoothstep(.55,.75,fbm(q*.4+sd*30.))*.35);
     if(ty==0.||ty==3.){ // wet foot with algae, stone coping
       C=mix(C,vec3(.07,.1,.045),smoothstep(.75,.05,q.y+.25*fbm(vL.xz*2.))*.85);gR=mix(gR,.35,smoothstep(.35,.0,q.y));
@@ -32,11 +31,12 @@ export const wall = patch(
       vec3 door=mix(vec3(.05,.12,.09),mix(vec3(.22,.06,.05),vec3(.1,.08,.06),step(.5,fract(h*17.))),step(.35,fract(h*7.)));
       door*=.75+.35*smoothstep(.02,.05,abs(fract(q.x/.16)-.5)*.16);
       float gl=max(step(.8,h),step(sp-.1,q.y))*step(.06,abs(x))*step(.05,abs(fract(q.y/.45)-.5)*.45);
-      vec3 inn=mix(door,vec3(.04,.045,.05),gl);C=mix(C,inn,in_);gR=mix(gR,.2,in_*gl);
+      vec3 inn=mix(door,vec3(.04,.045,.05),gl);C=mix(C,inn,in_);gS*=1.-in_;gR=mix(gR,.2,in_*gl);
       gE+=vec3(1.,.6,.27)*in_*gl*step(.35,fract(h*31.))*smoothstep(.15,1.,uNight)*.8;
       if(q.y>H-.18)C=vec3(.44,.43,.4)*(.75+.4*fbm(vL.xz*3.));
     }
     if(ty==4.)C*=.62;
     if(ty==6.)C=mix(vec3(.5,.45,.38),C,.25)*(.7+.4*fbm(q*.8));
   }`,
+  { scans: true },
 );
