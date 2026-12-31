@@ -175,6 +175,8 @@ export function bake(dir, tx, ty) {
       height[i] = t.fields.street[i];
     }
 
+  const byHouse = distance(i => foot[i] == 1);
+
   // --- triangles
   const G = { pos: [], nor: [], kind: [] },
     W = { pos: [] },
@@ -503,13 +505,9 @@ export function bake(dir, tx, ty) {
               [0, 0, -99],
             ),
             c = cell(m[0], m[1]);
-          const inHouse = [
-            [0, 0],
-            [0.6, 0],
-            [-0.6, 0],
-            [0, 0.6],
-            [0, -0.6],
-          ].some(([a, b]) => foot[cell(m[0] + a, m[1] + b)]);
+          // a facade may stand a little outside what is left of the footprint: the BGT and 3DBAG differ by a metre or two
+          const roofed = q.semantics?.surfaces[s]?.type == 'RoofSurface';
+          const inHouse = c >= 0 && byHouse[c] < (roofed || m[2] < t.fields.street[c] + 1.3 ? 0.8 : 3);
           if (c >= 0 && !inHouse && t.wet[c] < 30) return;
           surface(
             face.map(r => r.map(i => P[i])),
