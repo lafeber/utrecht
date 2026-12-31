@@ -12,7 +12,7 @@ import { field, level, waterAt, waterHeight } from '../water/index.js';
 import { bubbles, splash } from '../water/splash.js';
 import { shove } from '../water/float.js';
 import { plunge } from '../audio.js';
-import { EYES, swimStep, TALL } from './swim.js';
+import { EYES, landing, swimStep, TALL } from './swim.js';
 import { cockpit } from './cockpit.js';
 import { joy, keys } from './input.js';
 export const P = {
@@ -176,6 +176,7 @@ function enter() {
   U.wet.value = 1;
 }
 let last = 0,
+  stuck = 0,
   rest = 0;
 /** In the water. Steps of 1/60 s, whatever the frame rate. */
 function swimming(dt, f, s, run, up, down) {
@@ -226,30 +227,37 @@ function swimming(dt, f, s, run, up, down) {
   if (last < 0 && Math.random() < dt * (P.vy < -2 ? 90 : 3))
     bubbles(P.x - sn * 0.3, P.y + EYES - 0.15, P.z - cs * 0.3, P.vy < -2 ? 5 : 3, 0.35);
   if ((f > 0 || up) && last > -0.6) leave(sn, cs);
+  // a pond with nothing but steep sides: whoever keeps trying gets out in the end
+  stuck = (f > 0 || up) && sp < 0.25 && last > -0.6 ? stuck + dt : 0;
+  if (stuck > 5 && !P.climb) {
+    const to = landing(P.x, P.z, level, floor, hit);
+    if (to) climb(to);
+    stuck = 0;
+  }
   return sp;
 }
-/** Out of the water: onto what is low enough, or up a ladder. */
+/** Out of the water: up a ladder, or onto what is low enough straight ahead. */
 function leave(sn, cs) {
-  const x = P.x - sn * 0.85,
-    z = P.z - cs * 0.85,
-    { c, h } = floor(x, z, level + 0.5);
-  if (c == 1 || c == 9 || c == -1) return;
-  const up = h - level;
-  if (up > 1.25) {
-    const l = ladders(P.x, P.z);
-    if (l ? !l.some(([a, b]) => Math.hypot(a - P.x, b - P.z) < 1.3) : up > 4.5) return;
+  const list = ladders(P.x, P.z),
+    l = list?.find(([a, b]) => Math.hypot(a - P.x, b - P.z) < 1.4);
+  if (l) {
+    const to = landing(l[0], l[1], level, floor, hit);
+    if (to) return climb(to);
   }
+  const { c, h } = floor(P.x - sn * 0.85, P.z - cs * 0.85, level + 0.5);
+  // without a ladder a quay is too high; but where the map knows of no ladders, anything will do
+  if (c == 1 || c == 9 || c == -1 || h - level > (list ? 1.25 : 4.5)) return;
   // a spot to stand on, a little further if there is a railing on the edge
   for (let d = 0.8; d < 2.2; d += 0.2) {
     const X = P.x - sn * d,
       Z = P.z - cs * d,
       o = floor(X, Z, level + 0.5);
-    if (o.c != 1 && !hit(X, Z, o.h, 0.3)) {
-      P.climb = { t: 0, for: 0.7 + Math.max(0, up) * 0.45, a: [P.x, P.y, P.z], b: [X, o.h, Z] };
-      P.vx = P.vy = P.vz = 0;
-      return;
-    }
+    if (o.c != 1 && !hit(X, Z, o.h, 0.3)) return climb([X, o.h, Z]);
   }
+}
+function climb(to) {
+  P.climb = { t: 0, for: 0.7 + Math.max(0, to[1] - level) * 0.45, a: [P.x, P.y, P.z], b: to };
+  P.vx = P.vy = P.vz = 0;
 }
 function climbing(dt) {
   const c = P.climb;
