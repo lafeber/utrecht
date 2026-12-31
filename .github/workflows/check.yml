@@ -1,0 +1,72 @@
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  # Photographs the fixed views before and after, with the map data of today, and puts them in the pull request.
+  shots:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency: { group: shots, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: after }
+      - uses: actions/checkout@v4
+        with: { path: before, ref: '${{ github.event.pull_request.base.sha }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Views of this branch
+        id: after
+        continue-on-error: true
+        working-directory: after
+        run: npm ci && npm run build && npm run shots
+      - name: Views before
+        continue-on-error: true
+        working-directory: before
+        run: test -f src/shots.json && npm ci && npm run build && npm run shots
+      - name: Side by side
+        working-directory: after
+        run: >
+          node scripts/compare-shots.mjs ../before/shots shots compare
+          https://raw.githubusercontent.com/${{ github.repository }}/test-views/pr-${{ github.event.number }}/${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with: { name: test-views, path: after/shots }
+      - name: Put them in the pull request
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        working-directory: after
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch --depth 1 origin test-views; then git worktree add ../views FETCH_HEAD
+          else git worktree add --detach ../views && git -C ../views checkout --orphan fresh && git -C ../views rm -rfq .; fi
+          rm -rf "../views/pr-$PR" && mkdir -p "../views/pr-$PR/$GITHUB_RUN_ID"
+          cp compare/* "../views/pr-$PR/$GITHUB_RUN_ID/"
+          git -C ../views add -A
+          git -C ../views commit -qm "Test views for #$PR"
+          git -C ../views push origin HEAD:refs/heads/test-views
+          gh pr comment "$PR" --body-file compare/README.md --edit-last --create-if-none
+      - name: Fail if a view did not load
+        if: steps.after.outcome == 'failure'
+        run: exit 1

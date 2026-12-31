@@ -1,0 +1,78 @@
+import { $, touch } from '../dom.js';
+import { clamp } from '../math.js';
+import { game } from '../state.js';
+import { setTime } from '../render/sky.js';
+import { bell } from '../audio.js';
+import { panel } from '../ui/panel.js';
+import { P, setBike } from './player.js';
+
+export const keys = new Set(),
+  joy = { x: 0, y: 0 };
+addEventListener('keydown', e => {
+  if (e.target.tagName == 'INPUT') {
+    if (e.code == 'Escape') panel(false);
+    return;
+  }
+  if (game.mode == 'title') return;
+  keys.add(e.code);
+  if (/Arrow|Space/.test(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  if (e.code == 'KeyB') setBike(!P.bike);
+  if (e.code == 'KeyT') setTime((game.tod + 1) % 3);
+  if (e.code == 'KeyP') {
+    document.exitPointerLock?.();
+    panel(true);
+  }
+  if (e.code == 'Escape') panel(false);
+  if (e.code == 'Space') bell();
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+const look = (dx, dy, k = 0.0022) => {
+  if (game.mode != 'play') return;
+  P.yaw -= dx * k;
+  P.pitch = clamp(P.pitch - dy * k, -1.35, 1.35);
+};
+let drag = null;
+const cv = $('c');
+cv.addEventListener('pointerdown', e => {
+  if (game.mode != 'play') return;
+  if (e.pointerType == 'mouse') {
+    try {
+      cv.requestPointerLock?.()?.catch?.(() => {});
+    } catch {}
+  }
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+addEventListener('pointermove', e => {
+  if (document.pointerLockElement == cv) look(e.movementX, e.movementY);
+  else if (drag?.id == e.pointerId) {
+    look(e.clientX - drag.x, e.clientY - drag.y, 0.005);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+  }
+});
+addEventListener('pointerup', e => {
+  if (drag?.id == e.pointerId) drag = null;
+});
+if (touch) {
+  const s = $('stick');
+  s.hidden = false;
+  const mv = e => {
+    const r = s.getBoundingClientRect();
+    let x = ((e.clientX - r.x) / r.width) * 2 - 1,
+      y = ((e.clientY - r.y) / r.height) * 2 - 1;
+    const l = Math.max(1, Math.hypot(x, y));
+    Object.assign(joy, { x: x / l, y: y / l });
+    s.firstChild.style.transform = `translate(${joy.x * 38}px,${joy.y * 38}px)`;
+  };
+  s.onpointerdown = e => {
+    s.setPointerCapture(e.pointerId);
+    mv(e);
+  };
+  s.onpointermove = e => s.hasPointerCapture(e.pointerId) && mv(e);
+  s.onpointerup = s.onpointercancel = () => {
+    Object.assign(joy, { x: 0, y: 0 });
+    s.firstChild.style.transform = '';
+  };
+}
