@@ -137,6 +137,7 @@ export function terrain(g) {
       f.level = 'street';
       if (isStair(f)) {
         f.level = 'stair';
+        f.lev = 0; // some stairs down to a wharf are filed as a level of their own
         continue;
       }
       const v = [];
@@ -182,12 +183,14 @@ export function terrain(g) {
   for (let i = 0; i < dtm.length; i += 3) if (dtm[i] != HOLE && wet[i] > 0.5 && wet[i] < 2.5) bank.push(dtm[i]);
   const p10 = median(bank, 0.1) ?? 0.9 - BASE,
     level = Math.abs(p10 + BASE - 1) < 0.9 ? 0.58 - BASE : p10 - 0.35;
-  const lowKnown = low.some(v => v != HOLE);
+  const lowMask = low.map(v => (v == HOLE ? 0 : 1)),
+    lowKnown = lowMask.some(v => v);
   fillHoles(street);
   // a wharf is flat: what sticks out is a parasol, a stair or the wall behind it
   for (let i = 0; i < low.length; i++) if (low[i] > level + 1.5) low[i] = HOLE;
   if (lowKnown) fillHoles(low);
   else low.fill(level + 0.45);
+  if (lowKnown) climbable(L('wegdeel').filter(isStair), stair, street, low, lowMask);
   fillHoles(stair);
   const soft = Float32Array.from(street);
   for (let r = 1; r < N - 1; r++)
@@ -202,4 +205,76 @@ export function terrain(g) {
   for (let i = 0; i < low.length; i++) low[i] = Math.max(low[i], level + 0.25);
   const fields = { street: soft, low, stair, wall: soft, deck: soft };
   return { water, wet, level, fields, at: (lv, x, n) => sample(fields[lv], x, n), L };
+}
+
+/**
+ * The scan sees stairs badly: they are narrow, and hidden by bridges and trees. Where one links two levels, make it a
+ * steady climb from the lowest to the highest ground it touches, following its longest way through.
+ */
+function climbable(stairs, stair, street, low, lowMask) {
+  for (const f of stairs) {
+    const cells = [],
+      at = new Set();
+    scan(f.rings, i => {
+      cells.push(i);
+      at.add(i);
+    });
+    if (cells.length < 4) continue;
+    const known = cells.map(i => stair[i]).filter(v => v != HOLE);
+    // does it reach a wharf, and what lies above?
+    let bottom = null;
+    for (const i of cells)
+      for (let r = -4; r <= 4; r++)
+        for (let c = -4; c <= 4; c++) {
+          const j = i + r * N + c;
+          if (lowMask[j] && !at.has(j)) bottom = Math.min(bottom ?? 99, low[j]);
+        }
+    if (bottom == null) continue;
+    const top = cells.reduce((a, i) => a + street[i], 0) / cells.length;
+    if (top - bottom < 1.5) continue;
+    const mean = known.length ? known.reduce((a, b) => a + b, 0) / known.length : (top + bottom) / 2;
+    if (
+      known.length &&
+      Math.max(...known) - Math.min(...known) < 0.5 &&
+      Math.min(Math.abs(mean - top), Math.abs(mean - bottom)) < 0.4
+    )
+      continue;
+    // steps from the cell that is surest to be low
+    const reach = from => {
+      const d = new Map([[from, 0]]),
+        q = [from];
+      for (let k = 0; k < q.length; k++)
+        for (const j of [q[k] - 1, q[k] + 1, q[k] - N, q[k] + N])
+          if (at.has(j) && !d.has(j)) {
+            d.set(j, d.get(q[k]) + 1);
+            q.push(j);
+          }
+      return [d, q.at(-1)];
+    };
+    const [, a] = reach(cells[0]),
+      [da, b] = reach(a),
+      long = da.get(b) || 1,
+      guess = i => (stair[i] == HOLE ? null : stair[i]);
+    // which end is up? ask the scan, else the ground around the ends
+    let tilt = 0;
+    for (const i of cells) if (guess(i) != null && da.has(i)) tilt += (da.get(i) / long - 0.5) * (guess(i) - mean);
+    if (Math.abs(tilt) < 0.2) {
+      const near = i => {
+        let s = 0;
+        for (let r = -4; r <= 4; r++)
+          for (let c = -4; c <= 4; c++) {
+            const j = i + r * N + c;
+            if (at.has(j) || j < 0 || j >= low.length) continue;
+            s += lowMask[j] ? -1 : 0.5;
+          }
+        return s;
+      };
+      tilt = near(b) - near(a);
+    }
+    for (const i of cells) {
+      if (!da.has(i)) continue;
+      const t = tilt >= 0 ? da.get(i) / long : 1 - da.get(i) / long;
+      stair[i] = bottom + (top - bottom) * Math.min(1, Math.max(0, t * 1.1 - 0.05));
+    }
+  }
 }

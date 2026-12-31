@@ -58,6 +58,7 @@ export function bake(dir, tx, ty) {
     parts.push([f, f.p.type == 'steiger' ? 10 : STONE, 4]);
     if (f.lev <= 0 || f.p.type == 'steiger') put(f, 4);
   }
+  for (const f of L('wegdeel')) if (f.level == 'stair') put(f, 4);
   // bridges: the BGT cuts the canal there, so put the water back
   const decks = L('overbruggingsdeel').filter(f => f.p.type_overbruggingsdeel == 'dek' && f.level == 'deck');
   for (const f of L('overbruggingsdeel')) if (f.level == 'low') (parts.push([f, 10, 4]), put(f, 4));
@@ -126,10 +127,20 @@ export function bake(dir, tx, ty) {
     }
     return { f, V, root, rings };
   });
-  // The cellars of the canal houses run on below the street, out to the wharf. There is no house above those.
+  // The cellars of the canal houses run on below the street, out to the wharf. The BGT knows where that street is; the
+  // height of the building there says nothing, as it is often that of a tree.
+  for (const f of [
+    ...L('wegdeel'),
+    ...L('begroeidterreindeel'),
+    ...L('ondersteunendwegdeel'),
+    ...L('scheiding_vlak'),
+    ...L('kunstwerkdeel_vlak'),
+  ])
+    scan(f.rings, i => {
+      if (t.wet[i] < 16) foot[i] = 0;
+    });
   for (let i = 0; i < foot.length; i++)
-    if (foot[i] && roof[i] != HOLE && roof[i] < t.fields.street[i] + 1.3 && t.wet[i] < 30 && (code[i] || deck[i]))
-      foot[i] = 0;
+    if (foot[i] && roof[i] != HOLE && roof[i] < t.fields.street[i] + 1.3 && t.wet[i] < 30) foot[i] = 0;
   // A road that runs on well inside a footprint is a passage, such as the one below the Domtoren.
   const roads = new Uint8Array(N * N);
   for (const f of L('wegdeel')) if (f.lev <= 0 && f.level == 'street') scan(f.rings, i => (roads[i] = 1));
@@ -415,6 +426,27 @@ export function bake(dir, tx, ty) {
     }
   }
 
+  // Stairs are often a metre wide, between railings and low walls: give them their full width, and a way on at both ends.
+  const steps = new Uint8Array(N * N);
+  for (const f of L('wegdeel')) if (f.level == 'stair' && f.lev <= 0) scan(f.rings, i => (steps[i] = 1));
+  for (let ring = 0; ring < 3; ring++) {
+    const more = [];
+    for (let i = N; i < steps.length - N; i++) {
+      if (steps[i] || code[i] == 9 || code[i] == 1) continue;
+      const j = [i - 1, i + 1, i - N, i + N].find(j => steps[j] == 1);
+      if (j == null) continue;
+      if (code[i] == 12 || Math.abs(height[i] - height[j]) > 0.5) {
+        // a wall or a drop beside the stair; further out only what is still a railing
+        if (ring < 2 || code[i] == 12) more.push([i, j]);
+      }
+    }
+    for (const [i, j] of more) {
+      steps[i] = 1;
+      code[i] = 4;
+      height[i] = height[j];
+    }
+  }
+
   // --- buildings
   const B = { pos: [], nor: [], col: [], uv: [], par: [] },
     mine = [];
@@ -478,7 +510,7 @@ export function bake(dir, tx, ty) {
             [0, 0.6],
             [0, -0.6],
           ].some(([a, b]) => foot[cell(m[0] + a, m[1] + b)]);
-          if (c >= 0 && !inHouse && t.wet[c] < 30 && m[2] < t.fields.street[c] + 1.3) return;
+          if (c >= 0 && !inHouse && t.wet[c] < 30) return;
           surface(
             face.map(r => r.map(i => P[i])),
             S,

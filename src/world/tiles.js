@@ -216,7 +216,7 @@ export function floor(x, z, y = 1e3) {
   return { c: t.low[i], h: t.lowH ? t.lowH[i] / 100 : t.low[i] == 1 ? WATER_Y : 0 };
 }
 /** The highest step someone can take. */
-const STEP = 0.6;
+const STEP = 0.8;
 const blocked = (x, z, y) => {
   const { c, h } = floor(x, z, y);
   return c == 1 || c == 9 || c == 12 || c == -1 || h > y + STEP;
