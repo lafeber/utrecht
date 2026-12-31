@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { NET, patch, std } from './patch.js';
 import { ground } from './ground.js';
+import { signs } from '../signs.js';
 import { water, waterNear } from './water.js';
 import { wall } from './wall.js';
 import { building } from './building.js';
@@ -45,6 +46,14 @@ export const mats = {
     `if(C.g>C.r*1.05){float a=vn(vL.xy*7.+vL.z*5.3),b=vn(vL.zy*8.1+vL.x*4.7);if(a+b<.72)discard;C*=.55+.85*vn(vL.xz*11.+vL.y*13.);}`,
   ),
   prop: patch(std({ vertexColors: true, roughness: 0.55 }), [], '', { wet: true }),
+  // cornices, pipes, chimneys: painted wood, stone, zinc; a little weathered
+  trim: patch(
+    std({ vertexColors: true, roughness: 0.62 }),
+    [],
+    `C*=.8+.3*fbm(vL.xz*.9+vL.y*1.3);float dg=max(C.r,max(C.g,C.b));gR=dg<.07?.18:.62;`,
+    { wet: true },
+  ),
+  sign: patch(std({ map: signs(), roughness: 0.5, side: THREE.DoubleSide }), [], 'gE+=C*uNight*.55;'),
   lampHead: patch(std({ color: 0xfff0d0, emissive: 0xffb35c, emissiveIntensity: 0 }), [], ''),
   pool: new THREE.MeshBasicMaterial({
     color: 0xffa64d,

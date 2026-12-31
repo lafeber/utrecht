@@ -1,12 +1,12 @@
 // Finished tiles, made by scripts/bake.mjs and served from /city. Outside the area they cover, tiles are built live.
-import { fetchPacked, unpack } from '../format.js';
+import { fetchPacked, unpack, VERSION } from '../format.js';
 
 let index;
 /** Loads a finished tile, or resolves to null if there is none. */
 export async function finished(root, tx, ty) {
   index ??= fetch(`${root}index.json`)
     .then(r => (r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null))
-    .then(j => j && { made: j.made, tiles: new Set(j.tiles) })
+    .then(j => j?.v == VERSION && { made: j.made, tiles: new Set(j.tiles) })
     .catch(() => null);
   const known = await index;
   if (!known?.tiles.has(`${tx}_${ty}`)) return null;
@@ -25,6 +25,9 @@ export async function finished(root, tx, ty) {
     water: { p: metres(a.wp, 256), i: a.wi },
     walls: { p: metres(a.qp, 256), n: a.qn, u: metres(a.qu, 128), a: a.qa, i: a.qi },
     build: { p: metres(a.bp, 256), n: a.bn, c: a.bc, u: metres(a.bu, 128), a: a.ba, i: a.bi },
+    trim: a.tp && { p: metres(a.tp, 256), n: a.tn, c: a.tc, i: a.ti },
+    signs: a.sp && { p: metres(a.sp, 256), n: a.sn, t: a.su, i: a.si },
+    terrace: a.terrace,
     low: a.low,
     lowH: sum(a.lowH),
     up: a.up,

@@ -5,6 +5,7 @@ import { setTime } from '../render/sky.js';
 import { bell } from '../audio.js';
 import { panel } from '../ui/panel.js';
 import { jump, P, setBike } from './player.js';
+import { takeStairs } from './tower.js';
 
 export const keys = new Set(),
   joy = { x: 0, y: 0, up: 0 };
@@ -18,6 +19,7 @@ addEventListener('keydown', e => {
   if (/Arrow|Space/.test(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (e.code == 'KeyB' && !P.swim) setBike(!P.bike);
+  if (e.code == 'KeyE') takeStairs();
   if (e.code == 'KeyT') setTime((game.tod + 1) % 3);
   if (e.code == 'KeyP') {
     document.exitPointerLock?.();

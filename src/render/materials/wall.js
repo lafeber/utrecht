@@ -42,7 +42,7 @@ export const wall = patch(
     if(up>-1.5&&up<5.){
       C=mix(C,vec3(.42,.45,.36),smoothstep(.035,.0,abs(up-.012*sin(q.x*2.1+uTime*2.)))*smoothstep(.3,.6,vn(vec2(q.x*7.+uTime*.2,uTime*.3)))*.6);
       vec2 cp=ty==4.?vL.xz*1.6:vec2(q.x*2.1,up*2.6);
-      gE+=C*uSunC*net(cp,uTime*.9)*(ty==4.?1.5:.5*smoothstep(1.9,.1,up))*smoothstep(-1.2,.0,up)*(1.-uNight)*smoothstep(.12,.03,px);
+      gE+=C*uSunC*net(cp,uTime*.9)*(ty==4.?1.5:.32*smoothstep(1.7,.1,up))*smoothstep(-1.2,.0,up)*(1.-uNight)*smoothstep(.12,.03,px);
     }
   }`,
   { scans: true, wet: true, head: NET },

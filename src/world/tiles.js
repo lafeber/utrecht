@@ -48,7 +48,7 @@ function inst(g, m, arr, fn, shadow = true) {
   I.computeBoundingSphere();
   return I;
 }
-const NAMES = { p: 'position', n: 'normal', k: 'kind', c: 'color', u: 'aU', a: 'aP' };
+const NAMES = { p: 'position', n: 'normal', k: 'kind', c: 'color', u: 'aU', a: 'aP', t: 'uv' };
 function surface(d, material, sizes, cast, { up = false } = {}) {
   if (!d.p.length) return null;
   const g = new THREE.BufferGeometry();
@@ -108,6 +108,8 @@ function got(w, d) {
   }
   add(surface(d.walls, mats.wall, { p: 3, n: 3, u: 2, a: 3 }, true));
   add(surface(d.build, mats.build, { p: 3, n: 3, c: 3, u: 2, a: 4 }, true));
+  if (d.trim) add(surface(d.trim, mats.trim, { p: 3, n: 3, c: 3 }, true));
+  if (d.signs) add(surface(d.signs, mats.sign, { p: 3, n: 3, t: 2 }, false));
   const col = new THREE.Color();
   add(
     inst(G.tree, mats.leaf, d.trees, (o, s, i, I) => {
@@ -136,6 +138,19 @@ function got(w, d) {
       I.setColorAt(i, col.setHSL((r * 3) % 1, 0.3, 0.75));
     }),
   );
+  if (d.terrace) {
+    const hue = (o, r, i, I) => {
+      o.rotation.y = r;
+      I.setColorAt(
+        i,
+        col.setHex(
+          [0xd8cfb8, 0xa8322a, 0x2f5a46, 0xe0dccf, 0x24405e][Math.floor(Math.abs(d.terrace[i * 4] * 3.7)) % 5],
+        ),
+      );
+    };
+    add(inst(G.table, mats.prop, d.terrace, (o, r) => (o.rotation.y = r)));
+    add(inst(G.parasol, mats.prop, d.terrace, hue));
+  }
   if (t.group) dispose(t.group); // a second try
   const tries = (t.tries ?? 0) + 1;
   Object.assign(t, {
@@ -240,7 +255,8 @@ export function free(x, z, ok = c => c == 4 || c == 5 || c == 10 || c == 6) {
       const a = (i / (6 + r * 2)) * 6.283,
         X = x + Math.cos(a) * r,
         Z = z + Math.sin(a) * r;
-      if (ok(cls(X, Z)) && !hit(X, Z, floor(X, Z).h, 0.9)) return [X, Z];
+      // not on top of a tower
+      if (ok(cls(X, Z)) && floor(X, Z).h - floor(X, Z, -1e3).h < 20 && !hit(X, Z, floor(X, Z).h, 0.9)) return [X, Z];
     }
   return null;
 }

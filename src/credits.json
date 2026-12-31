@@ -25,6 +25,20 @@
           "changes": "Height of streets, wharves, stairs and trees; holes filled, cut into tiles."
         },
         {
+          "name": "Luchtfoto (aerial photo)",
+          "by": "Beeldmateriaal Nederland, via PDOK",
+          "url": "https://www.pdok.nl/introductie/-/article/pdok-luchtfoto-rgb-open-",
+          "licence": "CC BY 4.0",
+          "changes": "Only used to give every roof its own average colour."
+        },
+        {
+          "name": "Basisregistratie Adressen en Gebouwen (BAG)",
+          "by": "Kadaster and the municipalities, via PDOK",
+          "url": "https://www.pdok.nl/introductie/-/article/basisregistratie-adressen-en-gebouwen-ba-1",
+          "licence": "Public domain",
+          "changes": "Tells which buildings hold a shop, a cafe or an office."
+        },
+        {
           "name": "PDOK Locatieserver",
           "by": "Kadaster",
           "url": "https://www.pdok.nl/",

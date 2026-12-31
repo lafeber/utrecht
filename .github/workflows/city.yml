@@ -1,15 +1,22 @@
-# Makes the finished city from open data and puts it on the branch "city". Run it by hand to refresh the data.
+# Makes the finished city from open data and puts it on the branch "city-<version>". Run it by hand to refresh the data.
 name: City
 on:
   workflow_dispatch:
+    inputs:
+      job:
+        description: What to make
+        type: choice
+        options: [city, scans, sample]
+        default: city
   push:
     branches: [main]
-    paths: ['scripts/city/**', 'scripts/bake.mjs', 'scripts/raw.mjs']
+    paths: ['scripts/city/**', 'scripts/bake.mjs', 'scripts/raw.mjs', 'scripts/extra.mjs']
 
 concurrency: { group: city, cancel-in-progress: true }
 
 jobs:
   city:
+    if: github.event_name == 'push' || inputs.job == 'city'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
@@ -27,16 +34,22 @@ jobs:
           path: raw
           key: raw-${{ steps.month.outputs.now }}-${{ hashFiles('scripts/raw.mjs') }}
       - run: node scripts/raw.mjs raw 677 2272 693 2285 || node scripts/raw.mjs raw 677 2272 693 2285
-      - run: node scripts/bake.mjs raw public/city
+      - uses: actions/cache@v4
+        with:
+          path: extra
+          key: extra-${{ steps.month.outputs.now }}-${{ hashFiles('scripts/extra.mjs') }}
+      - run: node scripts/extra.mjs extra 677 2272 693 2285 || node scripts/extra.mjs extra 677 2272 693 2285
+      - run: node scripts/bake.mjs raw public/city extra
       - name: Put it on the branch
         run: |
-          cd public/city && git init -q -b city && git add -A
+          b="city-$(node -p "require('fs').readFileSync('src/world/format.js','utf8').match(/VERSION = (\d+)/)[1]")"
+          cd public/city && git init -q -b "$b" && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Finished city'
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" city
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$b"
 
   # Scans of materials and skies, made small; copy them from the branch "scans" to src/assets/scans.
   scans:
-    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    if: inputs.job == 'scans'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -50,3 +63,19 @@ jobs:
           cd scans && git init -q -b scans && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Scans, made small'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" scans
+
+  # Nine tiles of the extra data around the Dom, to work on the baker without fetching everything.
+  sample:
+    if: inputs.job == 'sample'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/extra.mjs sample 682 2278 684 2280
+      - run: |
+          cd sample && git init -q -b raw-extra && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Sample of the extra data'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" raw-extra

@@ -1,11 +1,12 @@
-// Turns the raw tiles into finished ones. Usage: node scripts/bake.mjs <raw> <out>
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+// Turns the raw tiles into finished ones. Usage: node scripts/bake.mjs <raw> <out> [<extra>]
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { pack } from '../src/world/format.js';
+import { pack, VERSION } from '../src/world/format.js';
+import { Photos } from './city/photo.mjs';
 import { bake } from './city/tile.mjs';
 
-const [raw, out] = process.argv.slice(2);
+const [raw, out, extra] = process.argv.slice(2);
 await mkdir(out, { recursive: true });
 const names = (await readdir(raw))
     .filter(f => /^\d+_\d+\.json\.gz$/.test(f))
@@ -14,11 +15,24 @@ const names = (await readdir(raw))
   tiles = [];
 const far = {},
   heights = {};
+const photos = new Photos(extra);
+// what buildings are for, from the BAG: 1 a shop, 2 a cafe or restaurant, 3 an office
+let uses = null;
+if (extra) {
+  uses = new Map();
+  for (const f of (await readdir(extra)).filter(f => f.endsWith('.json')))
+    for (const { use, area, pand } of JSON.parse(await readFile(join(extra, f), 'utf8'))) {
+      const u = /winkel/.test(use) ? 1 : /bijeenkomst/.test(use) && area < 900 ? 2 : /kantoor/.test(use) ? 3 : 0;
+      if (u && (!uses.has(pand) || uses.get(pand) > u)) uses.set(pand, u);
+    }
+}
 let bytes = 0;
 for (const name of names) {
   const began = Date.now();
   try {
-    const { near, far: f } = bake(raw, ...name.split('_').map(Number)),
+    const [tx, ty] = name.split('_').map(Number);
+    if (extra) await photos.around(tx, ty);
+    const { near, far: f } = bake(raw, tx, ty, extra ? photos : null, uses),
       z = gzipSync(near, { level: 9 });
     heights[name] = Math.round(f.y * 100) / 100;
     for (const [k, a] of Object.entries(f.arrays)) far[`${name}:${k}`] = a;
@@ -31,7 +45,10 @@ for (const name of names) {
     process.exitCode = 1;
   }
 }
-await writeFile(join(out, 'index.json'), JSON.stringify({ v: 1, made: new Date().toISOString().slice(0, 10), tiles }));
+await writeFile(
+  join(out, 'index.json'),
+  JSON.stringify({ v: VERSION, made: new Date().toISOString().slice(0, 10), tiles }),
+);
 const z = gzipSync(pack({ v: 1, heights }, far), { level: 9 });
 await writeFile(join(out, 'far.bin'), z);
 console.log(`seen from afar: ${Math.round(z.length / 1024)} kB`);

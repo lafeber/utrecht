@@ -32,7 +32,7 @@ test('only fronts on the street get a door', () => {
   for (const street of [true, false]) {
     const [S, B] = make(0, wall(0, 6, -0.2, 9));
     finishWalls(S, B, () => ({ h: 0, walk: street }));
-    assert.equal(B.par[3] % 1 > 0.1, street);
+    assert.equal(Math.floor(B.par[3] / 16) % 2 == 1, street);
     assert.equal(S.fronts.length, street ? 1 : 0);
   }
 });
