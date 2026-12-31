@@ -32,13 +32,14 @@ Coordinates: metres, x runs east, y up, z south, around an origin in the Dutch R
 
 ## The finished city
 
-The centre and the ring around it (3.4 by 2.8 km) are baked beforehand, with real heights, wharves, bridges you can pass under and passages through buildings. The workflow **City** fetches the open data, bakes it and puts the result on the branch `city`. `npm run dev` and `npm run build` copy that to `public/city`; `npm run city` fetches it again after a change. Everywhere else, and when that branch cannot be reached, tiles are made live in the browser, flat as before.
+The centre and the ring around it (3.4 by 2.8 km) are baked beforehand, with real heights, wharves, bridges you can pass under and passages through buildings. The workflow **City** fetches the open data, bakes it and puts the result on the branch `city-2` (the number is `VERSION` in `src/world/format.js`). `npm run dev` and `npm run build` copy that to `public/city`; `npm run city` fetches it again after a change. Everywhere else, and when that branch cannot be reached, tiles are made live in the browser, flat as before.
 
 Run the workflow by hand to refresh the data (Actions, City, Run workflow) and then build the site again. To work on the baker with data of your own:
 
 ```sh
-node scripts/raw.mjs raw 682 2278 684 2280   # tile numbers: RD metres / 200
-node scripts/bake.mjs raw public/city
+node scripts/raw.mjs raw 682 2278 684 2280       # tile numbers: RD metres / 200
+node scripts/extra.mjs extra 682 2278 684 2280   # aerial photo and uses of buildings
+node scripts/bake.mjs raw public/city extra
 ```
 
 ## Water
@@ -66,6 +67,7 @@ Eleven fixed spots, listed in `src/shots.json`, always look the same for the sam
 - Heights of streets, wharves and bridges: AHN, half a metre fine, through PDOK.
 - Buildings: 3DBAG LoD 2.2. Build year and height choose the brick, windows and roof.
 - Street names and addresses: PDOK Locatieserver.
-- Invented: cellar doors, railings, windows, doors, shops, people, parked bikes, tree shapes.
+- Roof colours: the aerial photo of Beeldmateriaal Nederland, through PDOK. Shops and cafes: the BAG says where; the names are invented.
+- Invented: gables, cornices, chimneys, dormers, awnings, rooms, cellar doors, railings, windows, doors, shops, people, parked bikes, tree shapes.
 
 Who made what is in [CREDITS.md](CREDITS.md), and in the game under "All credits".

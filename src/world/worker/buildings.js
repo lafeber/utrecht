@@ -30,7 +30,7 @@ const TILE = [
   [0.58, 0.29, 0.17],
 ];
 
-function newell(r) {
+export function newell(r) {
   let x = 0,
     y = 0,
     z = 0;
@@ -94,7 +94,15 @@ export function surface(rings, S, B) {
     return;
   }
   const flat = n[1] > 0.97;
-  emit({ P, co, ix, n, u0 }, u1 - u0, 0, flat ? [0.36, 0.35, 0.35] : S.roof, flat ? 11 : S.style == 3 ? 12 : 10, S, B);
+  emit(
+    { P, co, ix, n, u0 },
+    u1 - u0,
+    0,
+    flat ? (S.flat ?? [0.36, 0.35, 0.35]) : S.roof,
+    flat ? 11 : S.style == 3 ? 12 : 10,
+    S,
+    B,
+  );
 }
 
 /** Writes the triangles of one face. For walls v is the height above `base`, for roofs the distance up the slope. */
@@ -113,6 +121,24 @@ function emit({ P, co, ix, n, u0 }, W, H, col, st, S, B, base = null) {
       B.par.push(W, H, S.seed, st);
     }
   }
+}
+
+/** A loose upright shape in the brick of a building, such as a gable. */
+export function brick(ring, S, B) {
+  const n = newell(ring);
+  if (!n || Math.abs(n[1]) > 0.35) return;
+  const l = Math.hypot(n[0], n[2]),
+    co = ring.flatMap(p => [(p[0] * n[2] - p[2] * n[0]) / l, p[1]]),
+    ix = earcut(co);
+  if (ix.length) emit({ P: ring, co, ix, n, u0: 0 }, 1, 0, S.wall, S.style, S, B, 0);
+}
+
+/** How the windows of a facade are laid out. The shader in render/materials/building.js counts the same way. */
+export function bays(W, H, { style, seed }) {
+  const count = Math.max(1, Math.floor(W / (style == 0 ? 1.55 : style == 1 ? 2.1 : 2.7))),
+    floors = Math.max(1, Math.floor(H / (style == 0 ? 3.25 : 2.95) + 0.25)),
+    q = seed * 17.3;
+  return { count, bw: W / count, floors, fh: H / floors, door: Math.floor((q - Math.floor(q)) * count) };
 }
 
 /** 3DBAG often cuts one facade into strips. Groups those that lie in one plane, touch and are about as high. */
@@ -169,9 +195,12 @@ export function finishWalls(S, B, ground, gate = () => null) {
     // upper walls look out over the neighbours and stay blank, except those of church towers
     const base = y0 <= foot + 2.2 ? foot : S.style == 3 && eave - y0 > 5 ? y0 : null;
     const H = base == null || W < 1.7 || eave - base < 2.4 ? 0 : eave - base,
-      street = H > 0 && y0 < foot + 0.6 && out.walk;
+      street = H > 0 && y0 < foot + 0.6 && out.walk,
+      // what is behind it: 0 a house, 1 a shop, 2 a cafe, 3 an office. Where nobody told, some old houses are a shop
+      use = street ? (S.use ?? ((S.seed * 31.7) % 1 > 0.6 && S.style < 2 ? 1 : 0)) : 0;
+    S.groups?.push({ W, H, base, n, at: u => at(u), u0, eave, y1: Math.max(...walls.map(w => w.y1)), walls, street });
     for (const w of walls) {
-      const par = [W, H, S.wall, S.style + (street ? 0.25 : 0), S, B, base ?? 0];
+      const par = [W, H, S.wall, S.style + (street ? 16 : 0) + use * 32, S, B, base ?? 0];
       const open = y0 < foot + 0.6 ? passages(w, at, n, gate) : [];
       if (!open.length) emit({ ...w, u0 }, ...par);
       else for (const piece of cut(w, open)) emit({ ...piece, u0 }, ...par);
@@ -249,6 +278,7 @@ export function styleOf(year, h, area, seed) {
     wall: church ? [0.55, 0.47, 0.38] : set[Math.floor(seed * 997) % set.length],
     roof: church ? [0.27, 0.29, 0.31] : TILE[Math.floor(seed * 7919) % TILE.length],
     seed,
+    year,
     fronts: [],
     walls: [],
   };

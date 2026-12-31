@@ -1,18 +1,21 @@
 // Builds one finished tile: ground that follows the terrain, wharves, quay walls, vaulted bridges, buildings, props.
 import earcut from 'earcut';
-import { BASE, RES, T } from '../../src/config.js';
+import { BASE, DEPTH, RES, T } from '../../src/config.js';
 import { hash, strHash } from '../../src/world/worker/random.js';
 import { bareKind, greenKind, roadKind, vergeKind } from '../../src/world/worker/surfaces.js';
-import { finishWalls, styleOf, surface } from '../../src/world/worker/buildings.js';
+import { brick, finishWalls, newell, styleOf, surface } from '../../src/world/worker/buildings.js';
 import { inPoly } from '../../src/world/worker/polygons.js';
 import { pack } from '../../src/world/format.js';
 import { cell, distance, HOLE, N, sample, scan } from './grid.mjs';
 import { drape, edges } from './mesh.mjs';
 import { clip, cutLine, facade } from './facade.mjs';
+import { roofColour } from './photo.mjs';
 import { gather, terrain } from './terrain.mjs';
+import { dress, roofs, Trim } from './trim.mjs';
 
 const H = T / 2,
   STONE = 12; // ground kind of copings
+const BED = DEPTH + 0.2; // how far quays go down below the water
 const WALL = { quay: 0, cellar: 1, brick: 2, bridge: 3, vault: 4, fence: 5, passage: 6 };
 
 /** The 20th, 50th and 80th in a hundred. */
@@ -22,7 +25,8 @@ const spread = v => {
 };
 const ARCADE = 4.5; // metres a house may reach out over the pavement; what goes on further is a cellar below the street
 
-export function bake(dir, tx, ty) {
+/** photos: see photo.mjs; uses: what buildings are for, by the number of the building. Both may be left out. */
+export function bake(dir, tx, ty, photos = null, uses = null) {
   const g = gather(dir, tx, ty);
   if (!g.own) return null;
   const t = terrain(g),
@@ -312,6 +316,8 @@ export function bake(dir, tx, ty) {
   for (const f of L('waterdeel')) if (f.lev <= 0) drape(f.rings, 25, wet);
   for (const f of decks) if (f.over) drape(f.rings, 25, wet);
 
+  const trim = new Trim(),
+    ladders = [];
   // walls between levels, seen from the lower side
   const baseAt = (x, n) => {
     const i = cell(x, n);
@@ -332,8 +338,27 @@ export function bake(dir, tx, ty) {
       };
       const type = lv == 'water' ? WALL.quay : up > 2.1 && lv == 'low' ? WALL.cellar : WALL.brick;
       quad(a, b, mine - bottom, mine - bottom, near(a), near(b), -nx, -ny, u, type, mine, up, strHash(f.id));
+      // a ladder out of the water, never further than about ten metres away
+      if (
+        lv == 'water' &&
+        up > 0.9 &&
+        up < 6 &&
+        o[0] != 12 &&
+        Math.abs(mx) < H &&
+        Math.abs(my) < H &&
+        !ladders.some((v, k) => k % 4 == 0 && Math.hypot(v - mx, -ladders[k + 1] - my) < 19)
+      ) {
+        const at = (s, y, d) => [mx - ny * s - nx * d, y, -(my + nx * s - ny * d)],
+          iron = [0.05, 0.05, 0.048];
+        for (const s of [-0.21, 0.21])
+          trim.bar(at(s, level - 0.9, 0.13), at(s + 0.0001, o[1] + 0.02, 0.13), 0.04, 0.04, iron);
+        for (let y = level - 0.75; y < o[1]; y += 0.3)
+          trim.bar(at(-0.21, y, 0.13), at(0.21, y, 0.13), 0.03, 0.03, iron);
+        for (const s of [-0.21, 0.21]) trim.bar(at(s, o[1] - 0.1, 0.13), at(s, o[1] - 0.1, -0.05), 0.04, 0.04, iron);
+        ladders.push(mx, -my, 0, level);
+      }
     });
-  for (const f of L('waterdeel')) if (f.lev <= 0) rise(f, 'water', 1.3);
+  for (const f of L('waterdeel')) if (f.lev <= 0) rise(f, 'water', BED);
   for (const [f] of parts) if ((f.level == 'low' || f.level == 'stair') && f.lev <= 0) rise(f, f.level, 0.1);
 
   // the same seen from the upper side, just behind it: closes the chinks where polygons do not quite meet
@@ -386,7 +411,7 @@ export function bake(dir, tx, ty) {
           S - level,
           strHash(f.id),
         );
-      else if (S - ins[1] > 1.5) quad(a, b, level - 1.3, level - 1.3, S, S, -nx, -ny, u, WALL.quay, level, S - level);
+      else if (S - ins[1] > 1.5) quad(a, b, level - BED, level - BED, S, S, -nx, -ny, u, WALL.quay, level, S - level);
     });
     drape(f.rings, 1, tri => {
       const m = [(tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3],
@@ -411,7 +436,7 @@ export function bake(dir, tx, ty) {
       edges(f.rings, 1, (a, b, nx, ny, u) => {
         const o = baseAt((a[0] + b[0]) / 2 + nx * 0.4, (a[1] + b[1]) / 2 + ny * 0.4);
         if (o && o[0] == 1 && deck[o[2]])
-          quad(a, b, level - 1.3, level - 1.3, at('low', ...a), at('low', ...b), nx, ny, u, WALL.quay, level, 1);
+          quad(a, b, level - BED, level - BED, at('low', ...a), at('low', ...b), nx, ny, u, WALL.quay, level, 1);
       });
 
   // --- garden walls and railings
@@ -553,6 +578,41 @@ export function bake(dir, tx, ty) {
       lo = Math.min(lo, v[2]);
     }
     const S = styleOf(+root.attributes?.oorspronkelijkbouwjaar || 1950, hi - at('street', x, n), 0, strHash(f.id));
+    S.groups = [];
+    S.roofs = [];
+    if (uses) S.use = uses.get(f.id.replace(/\D/g, '').slice(-16)) ?? 0;
+    if (photos) {
+      const px = [[], []];
+      for (const o of Object.values(f.CityObjects)) {
+        const q = (o.geometry ?? []).find(q => String(q.lod) == '2.2');
+        if (q?.type != 'Solid' || !q.semantics) continue;
+        q.boundaries.forEach((sh, si) =>
+          sh.forEach((face, fi) => {
+            if (q.semantics.surfaces[q.semantics.values[si][fi]]?.type != 'RoofSurface') return;
+            const m = newell(face[0].map(i => [V[i][0], V[i][2], -V[i][1]]));
+            if (!m) return;
+            const into = px[Math.abs(m[1]) > 0.97 ? 1 : 0];
+            scan(
+              face.map(r => r.map(i => V[i])),
+              i => {
+                const x = ((i % N) + 0.5) / 2 - N / 4 + g.cx,
+                  y = N / 4 - (Math.floor(i / N) + 0.5) / 2 + g.cy;
+                for (const [a, b] of [
+                  [-0.12, -0.12],
+                  [0.12, 0.12],
+                ]) {
+                  const c = photos.at(x + a, y + b);
+                  if (c) into.push(c);
+                }
+              },
+            );
+          }),
+        );
+      }
+      S.roof = roofColour(px[0]) ?? S.roof;
+      S.flat = roofColour(px[1]);
+      S.top = px[1].length > px[0].length ? S.flat : S.roof;
+    }
     const P = V.map(v => [v[0], v[2] < lo + 0.3 ? Math.min(v[2], around(v[0], v[1])) - 0.35 : v[2], -v[1]]);
     for (const o of Object.values(f.CityObjects)) {
       const q = (o.geometry ?? []).find(q => String(q.lod) == '2.2');
@@ -582,6 +642,10 @@ export function bake(dir, tx, ty) {
           const inHouse = c >= 0 && byHouse[c] < (roofed || m[2] < t.fields.street[c] + 1.3 ? 0.8 : 3);
           if (c >= 0 && !inHouse && t.wet[c] < 30) return;
           surface(ring, S, B);
+          if (roofed) {
+            const n = newell(ring[0]);
+            if (n) S.roofs.push({ ring: ring[0], n });
+          }
         }),
       );
     }
@@ -598,7 +662,21 @@ export function bake(dir, tx, ty) {
       const i = cell(x, -z);
       return i >= 0 && pass[i] ? height[i] + PASS : null;
     };
-  for (const S of mine) finishWalls(S, B, ground, gate);
+  const terrace = [];
+  for (const S of mine) {
+    finishWalls(S, B, ground, gate);
+    const fronts = S.groups.filter(g => g.street),
+      main = fronts.reduce((a, b) => (!a || b.W > a.W ? b : a), null);
+    if (main) main.main = true;
+    for (const g of S.groups)
+      for (const p of dress(trim, S, g, ring => brick(ring, S, B)).terrace) {
+        const o = spot(p[0], -p[2]);
+        // tables only where there is room to pass
+        if (o.c == 4 && spot(p[0] + g.n[0] * 2, -p[2] - g.n[2] * 2).c != 9)
+          terrace.push(p[0], p[2], Math.atan2(g.n[0], g.n[2]), o.h);
+      }
+    roofs(trim, S, S.roofs);
+  }
   // inside the passages: walls and a ceiling
   for (const f of L('wegdeel')) {
     if (f.lev > 0 || f.level != 'street') continue;
@@ -738,7 +816,7 @@ export function bake(dir, tx, ty) {
         y1,
         S.wall.map(v => v * 0.8),
       );
-    for (const p of line) put(p, y1, S.style == 2 ? [0.36, 0.35, 0.35] : S.roof);
+    for (const p of line) put(p, y1, S.top ?? (S.style == 2 ? [0.36, 0.35, 0.35] : S.roof));
     for (let i = 0; i < m; i++) {
       const j = (i + 1) % m;
       far.i.push(n + i, n + j, n + m + i, n + m + i, n + j, n + m + j);
@@ -788,10 +866,14 @@ export function bake(dir, tx, ty) {
     posts: F(posts),
     shrubs: F(shrubs),
     bikes: F(bikes),
+    ladders: F(ladders),
+    terrace: F(terrace),
   };
   mesh(arrays, 'g', G.pos, { n: [G.nor, 3, 'i8', 127], k: [G.kind, 1, 'u8', 1] });
   mesh(arrays, 'w', W.pos, {});
   mesh(arrays, 'q', Q.pos, { n: [Q.nor, 3, 'i8', 127], u: [Q.uv, 2, 'i16', 128], a: [Q.par, 3, 'f32', 1] });
+  mesh(arrays, 't', trim.t.pos, { n: [trim.t.nor, 3, 'i8', 127], c: [trim.t.col, 3, 'u8', 255] });
+  mesh(arrays, 's', trim.s.pos, { n: [trim.s.nor, 3, 'i8', 127], u: [trim.s.uv, 2, 'f32', 1] });
   mesh(arrays, 'b', B.pos, {
     n: [B.nor, 3, 'i8', 127],
     c: [B.col, 3, 'u8', 255],

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { patch, std } from './patch.js';
-// aP: wall width, eave height, building seed, style
+// aP: wall width, eave height, building seed, style + 16 if people walk past it + 32 times its use (1 shop, 2 cafe, 3 office)
 export const building = patch(
   std({ vertexColors: true, side: THREE.DoubleSide }),
   [
@@ -8,7 +8,7 @@ export const building = patch(
     ['vec4', 'aP'],
   ],
   `
-    vec2 q=v_aU;float W=v_aP.x,H=v_aP.y,sd=v_aP.z,st=floor(v_aP.w+.5),dr=step(.1,fract(v_aP.w)),px=length(fwidth(q));
+    vec2 q=v_aU;float W=v_aP.x,H=v_aP.y,sd=v_aP.z,fw=floor(v_aP.w+.5),st=mod(fw,16.),dr=mod(floor(fw/16.),2.),use=floor(fw/32.),px=length(fwidth(q));
     if(st<9.){
       // which brick: rough hand-made ones on old houses, neat ones on later ones, plaster on the light ones
       float light=step(.68,min(C.r,min(C.g,C.b))),pick=fract(sd*53.7);vec3 N=normalize(cross(dFdx(vL),dFdy(vL)));vec2 at=q+vec2(floor(sd*97.)*.37,0.);
@@ -29,28 +29,65 @@ export const building = patch(
       }else if(H>.5){
         float mo=step(1.5,st),bwT=mix(mix(1.55,2.1,step(.5,st)),2.7,mo),n=max(1.,floor(W/bwT)),bw=W/n,fl=max(1.,floor(H/mix(3.25,2.95,step(.5,st))+.25)),fh=H/fl;
         vec2 cell=vec2(floor(q.x/bw),floor(q.y/fh));vec2 c=vec2((fract(q.x/bw)-.5)*bw,q.y-cell.y*fh);
-        float g=1.-step(.5,cell.y),shop=g*dr*step(.6,fract(sd*31.7));float door=g*dr*step(abs(cell.x-floor(fract(sd*17.3)*n)),.1);
+        float g=1.-step(.5,cell.y),shop=g*dr*step(.5,use)*step(use,2.5);float door=g*dr*step(abs(cell.x-floor(fract(sd*17.3)*n)),.1);
         vec2 hs=vec2(min(mix(.5,.95,mo),bw*.36),min(fh*mix(.31,.27,mo),mix(.95,.8,mo))),ce=vec2(0.,fh*.54);
         if(shop>.5){hs=vec2(bw*.45,fh*.38);ce.y=fh*.44;}
         if(door>.5){hs=vec2(.52,min(1.22,fh*.42));ce.y=hs.y+.05;}
-        vec2 d=abs(c-ce)-hs;float e=max(d.x,d.y);float fr=.085;
+        // Depth without triangles: follow the line of sight into the wall, first to the frame, then to the glass, then into the room.
+        vec3 toF=(vec4(-vViewPosition,0.)*viewMatrix).xyz;vec3 Nw=N*(dot(N,toF)>0.?-1.:1.);vec3 Uw=normalize(vec3(Nw.z,0.,-Nw.x)+vec3(0.,0.,1e-5));
+        float into=max(-dot(toF,Nw),1e-3);vec2 k=clamp(vec2(dot(toF,Uw),toF.y)/into,-6.,6.)*(1.-smoothstep(.02,.07,px));
+        float deep=mix(mix(.17,.1,step(.5,st)),.07,mo);if(shop>.5&&door<.5)deep=.12;if(door>.5)deep=.24;
         float ok=step(q.y,H-.05)*step(-.1,q.y);
-        float win=smoothstep(px,-px,e)*ok,gl=smoothstep(px,-px,e+fr)*ok;
-        float bar=st<.5?max(smoothstep(.035+px,.02,abs(c.x)),smoothstep(.035+px,.02,abs(c.y-ce.y-hs.y*.3))):smoothstep(.04+px,.02,abs(c.x-hs.x*.3));
-        float tl=door*step(ce.y+hs.y-.42,c.y); // light above the door
-        if(door+shop>.5)bar=shop>.5&&door<.5?smoothstep(.05+px,.02,abs(c.y-ce.y-hs.y*.6)):door*smoothstep(.045+px,.03,abs(c.y-ce.y-hs.y+.42));
-        // lintel and sill
+        vec2 d0=abs(c-ce)-hs;float win=smoothstep(px,-px,max(d0.x,d0.y))*ok;
+        // lintel and sill, on the face of the wall
         float lint=smoothstep(px,-px,max(abs(c.x)-hs.x-.1,abs(c.y-ce.y-hs.y-.09)-.09))*ok*(1.-mo);float sill=smoothstep(px,-px,max(abs(c.x)-hs.x-.08,abs(c.y-ce.y+hs.y+.05)-.05))*ok*(1.-door);
-        C=mix(C,C*.72,lint);C=mix(C,vec3(.55,.54,.5),sill);gS*=1.-max(win,sill);gR=mix(gR,.55,win);
-        vec3 fc=mix(vec3(.82,.81,.76),vec3(.2,.21,.22),step(.55,fract(sd*9.1))*mo);
-        vec3 dc=mix(vec3(.05,.14,.1),mix(vec3(.28,.05,.05),vec3(.06,.1,.2),step(.5,fract(sd*5.9))),step(.4,fract(sd*3.7)));
-        C=mix(C,fc,win);
-        float cu=smoothstep(hs.x*.55,hs.x*.6,abs(c.x))*step(.5,h21(cell+sd*91.))*(1.-shop);
-        vec3 glass=mix(vec3(.05,.06,.075),vec3(.5,.48,.43)*.6,cu)*(.7+.5*smoothstep(ce.y+hs.y,ce.y-hs.y,c.y));
-        vec2 pc=abs(vec2(abs(c.x)-.2,abs(c.y-ce.y+.2)-.5))-vec2(.13,.36);float pe=max(pc.x,pc.y);
-        vec3 leafC=dc*(1.-.45*smoothstep(.035+px,.0,abs(pe))*step(px,.06))*(1.+.12*step(pe,0.));vec3 inn=door>.5&&tl<.5?leafC:glass;C=mix(C,mix(inn,fc,bar),gl);
-        float lit=step(shop>.5?.35:.58,h21(cell*1.7+sd*57.))*(1.-door*(1.-tl));gR=mix(gR,door>.5&&tl<.5?.5:.12,gl*(1.-bar));
-        gE+=mix(vec3(1.,.62,.28),vec3(1.,.83,.6),h21(cell+sd))*lit*gl*(1.-bar)*smoothstep(.15,1.,uNight)*(.55+.6*vn(q*2.+sd*30.));
+        C=mix(C,st<.5&&light<.5&&fract(sd*77.)>.5?mix(C*.8,vec3(.45,.43,.38),step(.5,fract((c.x+hs.x)*2.2))*step(.55,fract(sd*41.))):C*.72,lint);C=mix(C,vec3(.42,.41,.38),sill);
+        vec3 brickC=C;vec2 cf=c+k*deep;vec2 d=abs(cf-ce)-hs;float e=max(d.x,d.y),fr=.085;
+        float side_=smoothstep(-px,px,e)*win;                       // looks at the side of the opening
+        float gl=smoothstep(px,-px,e+fr);vec2 cg=c+k*(deep+.035);   // the glass lies a little behind its frame
+        float bar=st<.5?max(smoothstep(.035+px,.02,abs(cf.x)),smoothstep(.035+px,.02,abs(cf.y-ce.y-hs.y*.3))):smoothstep(.04+px,.02,abs(cf.x-hs.x*.3));
+        if(st<.5&&fract(sd*63.)>.55)bar=max(bar,smoothstep(.02+px,.01,abs(abs(cf.y-ce.y+hs.y*.33)-.0))*.9); // small panes
+        float tl=door*step(ce.y+hs.y-.42,cf.y); // light above the door
+        if(door+shop>.5)bar=shop>.5&&door<.5?max(smoothstep(.05+px,.02,abs(cf.y-ce.y-hs.y*.6)),smoothstep(-hs.y+.45+px,-hs.y+.43,cf.y-ce.y)):door*smoothstep(.045+px,.03,abs(cf.y-ce.y-hs.y+.42));
+        vec3 fc=mix(vec3(.72,.71,.66),vec3(.16,.17,.18),step(.55,fract(sd*9.1))*mo);
+        vec3 dc=mix(vec3(.035,.1,.07),mix(vec3(.2,.035,.035),vec3(.04,.07,.15),step(.5,fract(sd*5.9))),step(.4,fract(sd*3.7)));
+        if(shop>.5)fc=mix(dc*.8,fc,step(.6,fract(sd*21.)));
+        float hr=h21(cell+sd*91.),lit=step(shop>.5?.25:.58,h21(cell*1.7+sd*57.));
+        // the room: a box of a bay wide and a storey high; whatever wall the eye meets first
+        vec3 room=vec3(.05,.055,.06);
+        float seen=1.-smoothstep(.03,.09,px);
+        if(win>.01&&gl>.01){
+          float D=shop>.5?4.6:3.4;vec2 ph=vec2(cg.x/bw+.5,(cg.y)/fh);vec2 kk=vec2(k.x/bw,k.y/fh);
+          vec2 tt=(step(0.,kk)-ph)/(kk+sign(kk)*1e-4+1e-6);float tb=D,tm=min(min(tt.x,tt.y),tb);vec3 at3=vec3(ph+kk*tm,tm/D);
+          vec3 wc=mix(vec3(.62,.58,.5),mix(vec3(.5,.55,.5),vec3(.58,.42,.32),step(.6,hr)),step(.35,hr));
+          if(tm==tb){room=wc;vec2 pf=abs(at3.xy-vec2(.3+.4*fract(hr*7.),.58))-vec2(.13,.12);room=mix(room,vec3(.12,.1,.09)+.3*vec3(fract(hr*13.),fract(hr*17.),fract(hr*23.)),step(max(pf.x,pf.y),0.)*step(.3,fract(hr*11.)));
+            room=mix(room,vec3(.2,.13,.08)*(.6+.7*h21(vec2(floor(at3.x*34.),floor(at3.y*7.)))),step(.62,fract(hr*31.))*step(at3.x,.45)*step(at3.y,.75));}
+          else if(tt.y<tt.x)room=k.y>0.?vec3(.7,.69,.66):vec3(.3,.19,.11)*(.8+.3*step(.5,fract(at3.x*bw*4.)));
+          else room=wc*.85;
+          room*=mix(1.,.3,at3.z);
+          if(shop>.5){ // goods in the window and on shelves behind it
+            vec2 s1=cg+k*.55;vec2 si=floor(s1/vec2(.34,.42));float sh=h21(si+sd*7.);vec2 sf=abs(fract(s1/vec2(.34,.42))-vec2(.5,.38))-vec2(.2+.2*sh,.3*sh+.05);
+            vec3 gc=mix(vec3(.5,.42,.32),vec3(fract(sh*7.),fract(sh*13.),fract(sh*29.)),.38)*(.35+.6*fract(sh*41.));float round_=step(.55,fract(sh*17.));float inG=round_>.5?step(length((fract(s1/vec2(.34,.42))-vec2(.5,.3))*vec2(.34,.42)),.05+.08*sh):step(max(sf.x,sf.y),0.);room=mix(room,gc*(1.-.35*fract(s1.x/.34)),inG*step(s1.y,use>1.5?.9:1.5)*step(.25,sh));room=mix(room,vec3(.3,.2,.12),step(fract(s1.y/.42),.05)*step(s1.y,1.5));
+          }else{
+            // curtains, half of the windows; plants on the sill of some
+            vec2 cc=cg+k*.07;float cu=smoothstep(hs.x*.5,hs.x*.56,abs(cc.x))*step(.5,hr);room=mix(room,vec3(.6,.57,.5)*(.72+.28*sin(cc.x*46.+hr*9.)),cu);
+            vec2 pl=cg+k*.2-vec2((fract(hr*5.)-.5)*hs.x,ce.y-hs.y+.2);float leaf=length(pl*vec2(1.,.8))-.13-.05*sin(atan(pl.y,pl.x)*7.+hr*20.);
+            room=mix(room,vec3(.07,.13,.04)*(.7+.6*vn(pl*30.)),step(leaf,0.)*step(.68,fract(hr*3.))*g);
+          }
+        }
+        room=mix(vec3(.05,.055,.06),room,seen);
+        vec2 pc=abs(vec2(abs(cf.x)-.2,abs(cf.y-ce.y+.2)-.5))-vec2(.13,.36);float pe=max(pc.x,pc.y);
+        vec3 leafC=dc*(1.-.45*smoothstep(.035+px,.0,abs(pe))*step(px,.06))*(1.+.12*step(pe,0.));
+        leafC=mix(leafC,vec3(.5,.38,.12),step(length(cf-vec2(ce.x+hs.x-.2,1.02)),.035)); // knob
+        float isDoor=door*(1.-tl);vec3 inn=isDoor>.5?leafC:room*.3;vec3 V=mix(fc,mix(inn,fc,bar),gl);
+        // the sides of the opening are plastered or brick, and lie in the shade of the wall
+        vec3 sideC=(st<.5?mix(brickC*.8,vec3(.5,.48,.44),step(.5,fract(sd*23.))):brickC*.8)*(cf.y>ce.y+hs.y?.45:.75);V=mix(V,sideC,side_);
+        V*=mix(1.,mix(.62,1.,smoothstep(0.,deep*1.4,ce.y+hs.y-c.y)),seen*(1.-side_));
+        C=mix(C,V,win);gS*=1.-max(win,sill);
+        float glass=win*gl*(1.-bar)*(1.-side_)*(1.-isDoor);gR=mix(mix(gR,.55,win),.06,glass);
+        vec3 lamp=mix(vec3(1.,.62,.28),vec3(1.,.83,.6),h21(cell+sd));
+        gE+=lamp*(.12+room*1.5)*lit*glass*smoothstep(.15,1.,uNight)*1.15;
+        if(shop>.5)gE+=vec3(1.,.9,.75)*room*glass*.16*(1.-uNight);
         C=mix(C,fc*.9,smoothstep(px,-px,abs(q.y-H+.1)-.1)*(1.-mo)); // gutter board
       }
     }else if(st==10.){float g=min(C.r,min(C.g,C.b))/max(C.r,.01);vec3 s=g>.75?scan(6,q,1.):scan(5,q,.62);C*=mix(vec3(dot(s,vec3(.3,.6,.1))),s,.7);gBump=1.4;C*=.78+.44*fbm(q*.8+sd*9.);C=mix(C,vec3(.13,.15,.06),smoothstep(.55,.75,fbm(q*1.3+sd*20.))*.45);}

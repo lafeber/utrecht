@@ -1,4 +1,4 @@
-# Makes the finished city from open data and puts it on the branch "city". Run it by hand to refresh the data.
+# Makes the finished city from open data and puts it on the branch "city-<version>". Run it by hand to refresh the data.
 name: City
 on:
   workflow_dispatch:
@@ -42,9 +42,10 @@ jobs:
       - run: node scripts/bake.mjs raw public/city extra
       - name: Put it on the branch
         run: |
-          cd public/city && git init -q -b city && git add -A
+          b="city-$(node -p "require('fs').readFileSync('src/world/format.js','utf8').match(/VERSION = (\d+)/)[1]")"
+          cd public/city && git init -q -b "$b" && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Finished city'
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" city
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$b"
 
   # Scans of materials and skies, made small; copy them from the branch "scans" to src/assets/scans.
   scans:

@@ -7,6 +7,8 @@
 - [3DBAG](https://docs.3dbag.nl/en/copyright) by tudelft3d and 3DGI. CC BY 4.0. Shapes, roofs, heights and build years of all buildings; cut into tiles, given invented windows, doors and colours.
 - [Basisregistratie Grootschalige Topografie (BGT)](https://www.pdok.nl/introductie/-/article/basisregistratie-grootschalige-topografie-bgt-) by Kadaster and the bronhouders, via PDOK. CC0 1.0. Ground, water, bridges, trees, lamp posts and bollards; cut into tiles.
 - [Actueel Hoogtebestand Nederland (AHN)](https://www.ahn.nl/) by Rijkswaterstaat, the water authorities and the provinces, via PDOK. Open data. Height of streets, wharves, stairs and trees; holes filled, cut into tiles.
+- [Luchtfoto (aerial photo)](https://www.pdok.nl/introductie/-/article/pdok-luchtfoto-rgb-open-) by Beeldmateriaal Nederland, via PDOK. CC BY 4.0. Only used to give every roof its own average colour.
+- [Basisregistratie Adressen en Gebouwen (BAG)](https://www.pdok.nl/introductie/-/article/basisregistratie-adressen-en-gebouwen-ba-1) by Kadaster and the municipalities, via PDOK. Public domain. Tells which buildings hold a shop, a cafe or an office.
 - [PDOK Locatieserver](https://www.pdok.nl/) by Kadaster. Public service. Address search and street names, looked up while you play.
 
 ## Surfaces and skies
