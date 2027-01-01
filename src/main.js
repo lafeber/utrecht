@@ -19,7 +19,9 @@ import { cls, floor, free, radius, stream, tiles } from './world/tiles.js';
 import { updateLitter } from './props/litter.js';
 import { updateScatter } from './props/scatter.js';
 import { updateTrees } from './props/trees.js';
-import { people } from './people.js';
+import { people } from './life/people.js';
+import { moveBirds } from './life/birds.js';
+import { bump, moveTraffic } from './life/traffic.js';
 import { carillon } from './audio.js';
 import { PLACES } from './places.js';
 import { cockpit } from './player/cockpit.js';
@@ -123,7 +125,11 @@ function frame(now) {
       }
     }
   }
-  people(dt);
+  game.seconds += dt;
+  moveTraffic(dt, P);
+  if (game.mode == 'play' && !P.swim && bump(P)) P.v *= 0.9;
+  people(dt, P);
+  moveBirds(dt, P);
   updateTrees();
   updateScatter();
   updateLitter();

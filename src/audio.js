@@ -1,4 +1,5 @@
-import { toRD } from './state.js';
+import { happened, toRD } from './state.js';
+import { U } from './render/uniforms.js';
 import { PLACES } from './places.js';
 import { P } from './player/player.js';
 let ac;
@@ -28,6 +29,7 @@ export function ding(f, t = 0, vol = 0.2, len = 1.2) {
 }
 export function bell() {
   audio();
+  happened.bell = U.time.value;
   ding(2100, 0, 0.12, 0.7);
   ding(2100, 0.14, 0.12, 0.9);
 }

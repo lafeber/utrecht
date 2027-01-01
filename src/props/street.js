@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mats } from '../render/materials/index.js';
 import { box, cyl, tint, tube } from './geometry.js';
 import { G } from './models.js';
-import { car } from './vehicles.js';
+import { parked } from './bicycle.js';
+import { car, van } from './vehicles.js';
 import { hedge, shrub } from './trees.js';
 import { kind } from './scatter.js';
 
@@ -153,7 +154,7 @@ THINGS.forEach((g, i) =>
   }),
 );
 
-kind('bike', [[G.bike, mats.prop]], {
+kind('bike', [[parked(), mats.prop]], {
   far: 75,
   max: 420,
   place(o, r, [I], n, s) {
@@ -190,4 +191,9 @@ kind('car', [[car, mats.car]], {
       [0xe8e8e6, 0x9a9da0, 0x1c1e22, 0x3d4650, 0x20365c, 0x6e1a1c, 0xb9b4a6, 0x2b2b2d, 0x587a8c][Math.floor(s * 9)],
     );
   },
+});
+kind('van', [[van, mats.car]], {
+  far: 190,
+  max: 60,
+  place: (o, r, [I], n, s) => paint(I, n, [0xeceae4, 0xeceae4, 0x2b4a78, 0xd0a02c, 0x4a4d50][Math.floor(s * 5)]),
 });

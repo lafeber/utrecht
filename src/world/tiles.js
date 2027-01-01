@@ -143,7 +143,8 @@ function got(w, d) {
     ['table', d.terrace],
     ['parasol', d.terrace],
     ['hedge', d.hedges],
-    ['car', d.cars],
+    ['car', some(d.cars, i => i % 6 != 3)],
+    ['van', some(d.cars, i => i % 6 == 3)],
     ['bulb', d.bulbs],
   ])
     sow(t, name, list);
@@ -153,6 +154,12 @@ function got(w, d) {
       if (d.thingKinds[i] == k) list.push(...d.things.subarray(i * 4, i * 4 + 4));
     sow(t, `thing${k}`, list);
   }
+}
+/** Those of a list of things, four numbers each, for which keep(index) is true. */
+function some(list, keep) {
+  const out = [];
+  for (let i = 0; i < (list?.length ?? 0) / 4; i++) if (keep(i)) out.push(...list.subarray(i * 4, i * 4 + 4));
+  return out;
 }
 export function place(t) {
   t.group?.position.set((t.tx + 0.5) * T - origin.x, 0, origin.y - (t.ty + 0.5) * T);

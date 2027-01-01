@@ -129,6 +129,56 @@ export function furnish({ L, at, spot, inside, hash, trim, parts, terrace, block
     });
   }
 
+  // rails: in the street for a tram, on sleepers for a train
+  for (const f of L('spoor')) {
+    if (!f.line || f.lev < 0) continue;
+    const train = !/tram/.test(f.p.functie ?? ''),
+      top = train ? 0.2 : 0.022,
+      steel = [0.3, 0.29, 0.28],
+      high = p => {
+        const o = spot(...p);
+        return o.c == 9 || o.c == 1 ? at('street', ...p) : o.h;
+      };
+    let rest = 0;
+    for (let i = 0; i + 1 < f.line.length; i++) {
+      const [a, b] = [f.line[i], f.line[i + 1]],
+        l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 0.05) continue;
+      const u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l],
+        n = Math.max(1, Math.ceil(l / 12)),
+        // across: metres to the left; up: metres above the bed
+        P = (d, across, up) => {
+          const c = [a[0] + u[0] * d, a[1] + u[1] * d];
+          return [c[0] - u[1] * across, high(c) + up, -(c[1] + u[0] * across)];
+        };
+      for (let k = 0; k < n; k++) {
+        const d0 = (k * l) / n,
+          d1 = ((k + 1) * l) / n;
+        if (!inside([a[0] + (u[0] * (d0 + d1)) / 2, a[1] + (u[1] * (d0 + d1)) / 2])) continue;
+        for (const s of [-0.7525, 0.7525]) {
+          flat([P(d0, s - 0.035, top), P(d1, s - 0.035, top), P(d1, s + 0.035, top), P(d0, s + 0.035, top)], steel);
+          if (!train) continue;
+          const rust = [0.19, 0.12, 0.085];
+          flat([P(d0, s - 0.035, 0.04), P(d1, s - 0.035, 0.04), P(d1, s - 0.035, top), P(d0, s - 0.035, top)], rust);
+          flat([P(d1, s + 0.035, 0.04), P(d0, s + 0.035, 0.04), P(d0, s + 0.035, top), P(d1, s + 0.035, top)], rust);
+        }
+      }
+      if (train)
+        for (rest = rest % 0.9; rest < l; rest += 0.9)
+          if (inside([a[0] + u[0] * rest, a[1] + u[1] * rest]))
+            flat(
+              [
+                P(rest - 0.13, -1.28, 0.07),
+                P(rest + 0.13, -1.28, 0.07),
+                P(rest + 0.13, 1.28, 0.07),
+                P(rest - 0.13, 1.28, 0.07),
+              ],
+              [0.33, 0.32, 0.3],
+            );
+      rest -= l;
+    }
+  }
+
   // marks on the road: a bicycle now and then, and give-way triangles where a cycleway ends at a road
   const mark = (x, n, a, shape) => {
     const c = Math.cos(a),

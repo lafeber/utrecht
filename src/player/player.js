@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { $ } from '../dom.js';
 import { clamp, lerp } from '../math.js';
-import { focus, game, origin } from '../state.js';
+import { focus, game, happened, origin } from '../state.js';
 import { camera } from '../render/engine.js';
 import { floor, free, hit, ladders, out, place, stream, tiles } from '../world/tiles.js';
-import { resetPeople } from '../people.js';
+import { resetPeople } from '../life/people.js';
 import { audio } from '../audio.js';
 import { DEPTH } from '../config.js';
 import { U } from '../render/uniforms.js';
@@ -174,6 +174,7 @@ function enter() {
   shove(P.x, P.z, speed * 0.06);
   plunge(speed);
   U.wet.value = 1;
+  happened.splash = { x: P.x, z: P.z, t: U.time.value };
 }
 let last = 0,
   stuck = 0,

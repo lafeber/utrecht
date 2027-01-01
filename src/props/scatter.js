@@ -35,6 +35,20 @@ export function reap(tile) {
   for (const k of kinds.values()) k.from.delete(tile);
   stale = true;
 }
+/** Things of one kind within r metres: position, height and turn. */
+export function thingsNear(name, x, z, r) {
+  const out = [];
+  for (const [t, list] of kinds.get(name).from) {
+    if (!t.group) continue;
+    const gx = t.group.position.x,
+      gz = t.group.position.z;
+    if (Math.abs(gx - x) > r + 101 || Math.abs(gz - z) > r + 101) continue;
+    for (let i = 0; i < list.length; i += 4)
+      if (Math.hypot(gx + list[i] - x, gz + list[i + 1] - z) < r)
+        out.push({ x: gx + list[i], z: gz + list[i + 1], r: list[i + 2], y: list[i + 3] });
+  }
+  return out;
+}
 export const rescatter = () => (stale = true);
 const at = new THREE.Vector3(1e9, 0, 0);
 export function updateScatter(force = false) {

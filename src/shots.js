@@ -17,7 +17,9 @@ import { U } from './render/uniforms.js';
 import { updateLitter } from './props/litter.js';
 import { updateScatter } from './props/scatter.js';
 import { updateTrees } from './props/trees.js';
-import { people } from './people.js';
+import { people } from './life/people.js';
+import { moveBirds } from './life/birds.js';
+import { moveTraffic } from './life/traffic.js';
 
 export async function takeShot(name) {
   const shot = shots.find(s => s.name == name);
@@ -54,7 +56,16 @@ export async function takeShot(name) {
   U.season.value = shot.season ?? 0;
   updateLitter(true);
   random.reset();
-  for (let i = 0; i < 240; i++) people(1 / 30);
+  game.seconds = shot.clock ?? 15 * 3600;
+  const still = { x: 1e9, y: 0, z: 0, vx: 0, vz: 0, yaw: 0 };
+  for (let i = 0; i < 240; i++) {
+    U.time.value += 1 / 30;
+    game.seconds += 1 / 30;
+    moveTraffic(1 / 30, still);
+    people(1 / 30, still);
+    moveBirds(1 / 30, still);
+  }
+  U.time.value = 0;
   // the water: let it settle, and throw something in if the view asks for it
   const step = h => stepFloats(h, null),
     { x, z } = camera.position;
