@@ -12,7 +12,7 @@ on:
     branches: [main]
     paths: ['scripts/city/**', 'scripts/bake.mjs', 'scripts/raw.mjs', 'scripts/extra.mjs']
 
-concurrency: { group: city, cancel-in-progress: true }
+concurrency: { group: 'city-${{ inputs.job }}', cancel-in-progress: true }
 
 jobs:
   city:
