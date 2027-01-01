@@ -78,6 +78,20 @@ const NL = {
   'your bike': 'je fiets',
   you: 'jij',
   'step out': 'stap uit',
+  'Next stop': 'Volgende halte',
+  'sit down': 'ga zitten',
+  'stand up': 'sta op',
+  'End of the line': 'Eindpunt',
+  'This is where the map of this line ends.': 'Hier houdt de kaart van deze lijn op.',
+  'On board': 'Aan boord',
+  'Walk around, sit down with F, look from outside with V. At a stop F steps out.':
+    'Loop rond, ga zitten met F, kijk van buiten met V. Bij een halte stap je uit met F.',
+  'Ride along': 'Rijd mee',
+  Bus: 'Bus',
+  Tram: 'Tram',
+  Train: 'Trein',
+  'None of those is under way right now': 'Die rijdt nu niet',
+  'Try another time of the day.': 'Probeer een ander moment van de dag.',
   'step into the canoe': 'stap in de kano',
   'step into the pedal boat': 'stap op de waterfiets',
   'step into the sloop': 'stap in de sloep',
@@ -158,7 +172,7 @@ export const KEYS = {
     ['Space', 'jump, ring the bell, come up in the water'],
     ['C', 'dive'],
     ['B', 'on and off the bike'],
-    ['F', 'step into a boat, climb, fish up your bike'],
+    ['F', 'step into a boat, a bus, a tram or a train; climb, fish up your bike'],
     ['Q E', 'lean in a boat'],
     ['V', 'see yourself from behind'],
     ['T', 'on to morning, afternoon, evening or night'],
@@ -176,7 +190,7 @@ export const KEYS = {
     ['Spatie', 'springen, bellen, in het water omhoog'],
     ['C', 'duiken'],
     ['B', 'op en van de fiets'],
-    ['F', 'in een boot stappen, klimmen, je fiets opvissen'],
+    ['F', 'in een boot, bus, tram of trein stappen, klimmen, je fiets opvissen'],
     ['Q E', 'leunen in een boot'],
     ['V', 'jezelf van achteren zien'],
     ['T', 'door naar ochtend, middag, avond of nacht'],
@@ -192,7 +206,9 @@ export const lang = { now: 'en' };
 /** The text in the language of the player. */
 export const tr = text => {
   if (lang.now != 'nl') return text;
-  // sentences with a number in them
+  // sentences with a name or a number in them
+  const r = /^step into (bus|tram|train) (.+) to (.+)$/.exec(text);
+  if (r) return `stap in ${{ bus: 'bus', tram: 'tram', train: 'trein' }[r[1]]} ${r[2]} naar ${r[3]}`;
   const m = /^Your bike stands (.+) from here$/.exec(text);
   return m ? `Je fiets staat ${m[1]} verderop` : (NL[text] ?? text);
 };

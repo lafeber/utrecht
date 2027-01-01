@@ -18,6 +18,7 @@ import { own, park, rideOn } from './bike.js';
 import { toast } from '../ui/toast.js';
 import { settings } from '../settings.js';
 import { joy, keys } from './input.js';
+import { aisle } from './ride.js';
 export const P = {
   x: 15,
   y: 0,
@@ -34,6 +35,7 @@ export const P = {
   air: false, // jumped, and not down yet
   swim: 0, // how much of the body is under water
   climb: null, // on the way out of the water
+  ride: null, // in a bus, a tram or a train: see ride.js
   hop: null, // the eye on its way from one seat to another
 };
 /** Seen from behind, or through one's own eyes. */
@@ -52,7 +54,7 @@ export function goTo(x, y) {
   P.x = x - origin.x;
   P.z = origin.y - y;
   P.vx = P.vz = P.v = P.swim = 0;
-  P.climb = null;
+  P.climb = P.ride = null;
   focus.x = P.x;
   focus.z = P.z;
   game.pendingSpot = true;
@@ -96,6 +98,10 @@ export function move(dt) {
     P.y = Math.max(P.y, level);
   }
   if (P.climb && !P.swim) return climbing(dt);
+  if (P.ride) {
+    P.yaw += turn * dt * 1.9;
+    return aisle(dt, f, s);
+  }
   if (my.boat) return sail(dt, f, s - turn, k('KeyE') - k('KeyQ'));
   if (P.swim) {
     P.yaw += turn * dt * 1.9;
@@ -193,7 +199,7 @@ function near(x, z) {
   return false;
 }
 export function jump() {
-  if (game.mode != 'play' || P.swim || P.air || P.bike || P.vy < 0) return;
+  if (game.mode != 'play' || P.ride || P.swim || P.air || P.bike || P.vy < 0) return;
   P.air = true;
   P.vy = 4.3;
 }
@@ -233,7 +239,7 @@ function turnOf(a) {
   heading = a;
   return d;
 }
-const hop = () => (P.hop = { t: 0, x: eye.x, y: eye.y, z: eye.z });
+export const hop = () => (P.hop = { t: 0, x: eye.x, y: eye.y, z: eye.z });
 export function embark(boat) {
   hop();
   setBike(false);
@@ -432,14 +438,16 @@ export function eyePose(sp, dt = 0) {
   seen.copy(eye);
   if (view.third && game.mode == 'play') {
     // behind and above, as far as the walls allow
-    const far = my.boat ? 6 : P.bike ? 4.2 : 3.2;
+    const far = P.ride ? P.ride.far : my.boat ? 6 : P.bike ? 4.2 : 3.2;
+    if (P.ride) eye.y += 1.2;
     back.set(0, 0, 1).applyEuler(new THREE.Euler(P.pitch - 0.12, P.yaw, 0, 'YXZ'));
     let d = 0.3;
     for (; d < far; d += 0.25) {
       const x = eye.x + back.x * d,
         z = eye.z + back.z * d,
         g = floor(x, z, eye.y);
-      if (g.c == 9 || g.c == -1 || eye.y + 0.25 + back.y * d < g.h + 0.35) break;
+      if (!P.ride && (g.c == 9 || g.c == -1)) break;
+      if (P.ride ? g.c != 9 && eye.y + back.y * d < g.h + 0.5 : eye.y + 0.25 + back.y * d < g.h + 0.35) break;
     }
     d = Math.max(0.3, d - 0.35);
     seen.addScaledVector(back, d);

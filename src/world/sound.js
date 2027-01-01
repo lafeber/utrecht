@@ -82,7 +82,9 @@ export function listen(dt, P) {
   s.speed = Math.hypot(P.vx, P.vz);
   s.wake = my.boat ? s.speed : P.swim ? s.speed * 0.5 : 0;
   s.engine = my.boat?.kind == 'sloop' ? Math.abs(my.go.push) * 0.05 : 0;
+  if (P.ride) s.engine = 0.05 + 0.018 * P.ride.q.at.v;
   for (const t of traffic) {
+    if (P.ride?.q.key == t.key) continue;
     const d = Math.hypot(t.x - x, t.z - z);
     if (d < 45) s.engine = Math.max(s.engine, 0.2 * (1 - d / 45) ** 2 * (0.5 + t.v * 0.1));
     if (t.tram && d < 22 && game.mode == 'play' && (tTram -= dt) < 0) {
@@ -92,7 +94,7 @@ export function listen(dt, P) {
   }
   surround(dt, s);
   if (game.mode != 'play') return;
-  const on = !P.swim && !P.bike && !my.boat && !P.air;
+  const on = !P.swim && !P.bike && !my.boat && !P.air && !P.ride;
   if (on && s.speed > 0.4) {
     const n = Math.floor((P.bob * 0.95) / Math.PI);
     if (n != lastStep) {

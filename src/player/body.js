@@ -11,6 +11,7 @@ import { BOATS } from '../water/hull.js';
 import { my } from '../water/boats.js';
 import { own, rest } from './bike.js';
 import { eye, P, view } from './player.js';
+import { SIT } from './ride.js';
 
 const bike = herd(bicycle(true), 1),
   o = new THREE.Object3D(),
@@ -71,6 +72,12 @@ crew.push(dt => {
 function body(me) {
   const s = Math.sin(P.yaw),
     c = Math.cos(P.yaw);
+  if (P.ride) {
+    if (!view.third) return;
+    if (P.ride.sit) sit(p, U.time.value, 0.46);
+    else stand(p, U.time.value);
+    return drawFigure(P.x, P.y + (P.ride.sit ? SIT : 0), P.z, P.ride.sit ? P.ride.face : P.yaw, me, p, 0);
+  }
   if (my.boat) {
     const b = my.boat,
       S = BOATS[b.kind];

@@ -14,7 +14,7 @@ const at = (a, b) => {
 let busy = false;
 /** Offers the stairs when the player stands near them, at the bottom or on top. */
 offer(() => {
-  if (P.swim || busy) return null;
+  if (P.swim || P.ride || busy) return null;
   const [x, z] = at(0, 0),
     up = P.y > 40;
   if (!up && (Math.hypot(P.x - x, P.z - z) > 17 || floor(...at(0, -7.5)).h < 40)) return null;
