@@ -13,7 +13,7 @@ import { drape, edges } from './mesh.mjs';
 import { clip, cutLine, facade } from './facade.mjs';
 import { furnish } from './street.mjs';
 import { roofColour } from './photo.mjs';
-import { DOM, MILL } from '../../src/world/landmarks.js';
+import { DOM, LOOKS, MILL } from '../../src/world/landmarks.js';
 import { DOM_FAR, DOMKERK, domtoren, gothic } from './landmarks.mjs';
 import { gather, terrain } from './terrain.mjs';
 import { dress, roofs, Trim } from './trim.mjs';
@@ -626,6 +626,8 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
     // the windmill has a model of its own, with sails that turn
     if (Math.hypot(x + g.cx - MILL.x, n + g.cy - MILL.y) < MILL.reach && hi - lo > 12) continue;
     const S = styleOf(+root.attributes?.oorspronkelijkbouwjaar || 1950, hi - at('street', x, n), 0, strHash(f.id));
+    const look = hi - lo > 15 && LOOKS.find(q => Math.hypot(x + g.cx - q.x, n + g.cy - q.y) < q.reach);
+    if (look) S.wall = look.wall;
     if (f.id.endsWith(DOM.pand)) {
       const y = at('street', dom[0] + 14, dom[1] + 4);
       domtoren(trim, B, [dom[0], -dom[1]], y, S.seed);

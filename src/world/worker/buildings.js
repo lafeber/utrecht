@@ -270,7 +270,8 @@ function side(ring, k, lim, s) {
 }
 
 export function styleOf(year, h, area, seed) {
-  const church = (year < 1700 && h > 24) || (year < 1930 && h > 38);
+  // only what is old and tall: later towers, such as that of the Inktpot, are of brick
+  const church = year < 1700 && h > 24;
   const s = church ? 3 : h < 4 ? 4 : year < 1920 ? 0 : year < 1965 ? 1 : 2;
   const set = s == 0 ? BRICK.old : s == 2 ? BRICK.neu : BRICK.mid;
   return {

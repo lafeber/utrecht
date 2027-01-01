@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { styleOf } from '../src/world/worker/buildings.js';
 import { KIND } from '../scripts/city/street.mjs';
 
 test('the kinds of street furniture run from 0 without gaps, as the game expects them', () => {
@@ -27,4 +28,9 @@ test('the lines of buses, trams and trains have a time for every stop', () => {
     assert.ok(l.line.length >= 2);
     for (const q of l.trips ?? []) assert.ok(q);
   }
+});
+test('only what is old and tall gets the stone walls of a church', () => {
+  assert.equal(styleOf(1450, 40, 0, 0.5).style, 3);
+  assert.notEqual(styleOf(1921, 60, 0, 0.5).style, 3); // the Inktpot is of brick
+  assert.notEqual(styleOf(1890, 45, 0, 0.5).style, 3);
 });
