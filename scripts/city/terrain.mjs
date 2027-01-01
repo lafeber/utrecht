@@ -12,7 +12,11 @@ export function readRaw(dir, tx, ty) {
   const k = `${tx}_${ty}`;
   if (!cache.has(k)) {
     const p = join(dir, `${k}.json.gz`);
-    cache.set(k, existsSync(p) ? JSON.parse(gunzipSync(readFileSync(p))) : null);
+    const raw = existsSync(p) ? JSON.parse(gunzipSync(readFileSync(p))) : null,
+      // small things in the street, from scripts/more.mjs
+      more = join(dir, '..', 'more', `${k}.json`);
+    if (raw && existsSync(more)) Object.assign(raw.bgt, JSON.parse(readFileSync(more)));
+    cache.set(k, raw);
     if (cache.size > 24) cache.delete(cache.keys().next().value);
   }
   return cache.get(k);

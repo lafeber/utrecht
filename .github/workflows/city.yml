@@ -6,13 +6,13 @@ on:
       job:
         description: What to make
         type: choice
-        options: [city, scans, sample]
+        options: [city, scans, sample, life]
         default: city
   push:
     branches: [main]
-    paths: ['scripts/city/**', 'scripts/bake.mjs', 'scripts/raw.mjs', 'scripts/extra.mjs']
+    paths: ['scripts/city/**', 'scripts/bake.mjs', 'scripts/raw.mjs', 'scripts/extra.mjs', 'scripts/more.mjs']
 
-concurrency: { group: city, cancel-in-progress: true }
+concurrency: { group: 'city-${{ inputs.job }}', cancel-in-progress: true }
 
 jobs:
   city:
@@ -39,6 +39,11 @@ jobs:
           path: extra
           key: extra-${{ steps.month.outputs.now }}-${{ hashFiles('scripts/extra.mjs') }}
       - run: node scripts/extra.mjs extra 677 2272 693 2285 || node scripts/extra.mjs extra 677 2272 693 2285
+      - uses: actions/cache@v4
+        with:
+          path: more
+          key: more-${{ steps.month.outputs.now }}-${{ hashFiles('scripts/more.mjs') }}
+      - run: node scripts/more.mjs more 677 2272 693 2285 || node scripts/more.mjs more 677 2272 693 2285
       - run: node scripts/bake.mjs raw public/city extra
       - name: Put it on the branch
         run: |
@@ -79,3 +84,20 @@ jobs:
           cd sample && git init -q -b raw-extra && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Sample of the extra data'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" raw-extra
+
+  # Trees, leaves, skies and lines of public transport.
+  life:
+    if: inputs.job == 'life'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/life.mjs life
+      - run: |
+          cd life && git init -q -b life && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Trees, leaves, skies and lines'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" life

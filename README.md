@@ -22,11 +22,11 @@ npm run dev        # http://localhost:8080
 | `src/world/`    | Streams 200 m tiles; `worker/` turns open data into geometry, away from the main thread |
 | `src/render/`   | Renderer, sky, sun, materials, loading of models and textures                           |
 | `scripts/city/` | Bakes the finished city: terrain, wharves, walls and a light version for the distance   |
-| `src/props/`    | Shapes of trees, lamps, posts and bikes                                                 |
-| `src/player/`   | Movement, input, handlebars                                                             |
-| `src/water/`    | Live waves around the player, splashes, sloops and ducks                                |
+| `src/props/`    | Shapes of trees, street furniture, bikes and vehicles, and who of them is drawn nearby  |
+| `src/life/`     | People, cyclists, animals, buses, trams and trains                                      |
+| `src/player/`   | Movement, input, your bike and your body                                                |
+| `src/water/`    | Live waves around the player, splashes, boats and ducks                                 |
 | `src/ui/`       | Map, places, street sign, credits                                                       |
-| `src/people.js` | Passers-by                                                                              |
 
 Coordinates: metres, x runs east, y up, z south, around an origin in the Dutch RD grid. `cls(x, z)` tells what is on the ground at half-metre precision.
 
@@ -44,7 +44,18 @@ node scripts/bake.mjs raw public/city extra
 
 ## Facades, roofs and landmarks
 
-Windows are one flat triangle each, but the shader follows the line of sight into the wall: to the frame, the glass and a room behind it. What sticks out (gables, cornices, awnings, chimneys, dormers) is made by `scripts/city/trim.mjs`, after the age, size and use of each building. The Domtoren is a model of its own in `scripts/city/landmarks.mjs`; stand near it and press E to go up.
+Windows are one flat triangle each, but the shader follows the line of sight into the wall: to the frame, the glass and a room behind it. What sticks out (gables, cornices, awnings, chimneys, dormers) is made by `scripts/city/trim.mjs`, after the age, size and use of each building. The Domtoren is a model of its own in `scripts/city/landmarks.mjs`; stand near it and press F to go up.
+
+## Trees, people and traffic
+
+- **Trees** grow from a few rules per kind (`src/props/trees.js`); the twigs at their ends are photographed leaves, put together by `scripts/leaves.mjs`. The tree map of the municipality says which of eight kinds stands where (`scripts/data/trees.json.gz`).
+- **People** are one body bent by the graphics card (`src/life/figure.js`), with angles from `src/life/pose.js`: walking, sitting, cycling. Hats, coats, bags and hair are switched on per person, so everybody together is two draw calls. They are not scans and not recordings of real movement.
+- **Buses, trams and trains** follow `src/assets/lines.json`: routes and departures of one weekday from the GTFS file of OVapi, made by `scripts/life.mjs`. Live positions would need a server of our own, because that source cannot be read from a browser.
+- **Small things** in the street come from the BGT (`scripts/city/street.mjs`); parked cars, planters, strings of lights and marks on the cycleways are made up.
+
+## Boats
+
+`src/water/hull.js` lifts a boat at ten points of its hull, so it rolls, pitches and lists by itself; `BOATS` holds the numbers that make a canoe, a pedal boat and a sloop feel different. `src/water/boats.js` does the steering, knocks against quays and the boats of others.
 
 ## Water
 
@@ -63,7 +74,7 @@ Brick, tiles, paving, grass and skies are photographs from Poly Haven, listed in
 
 ## Test views
 
-Sixteen fixed spots, listed in `src/shots.json`, always look the same for the same code and map data. Open one with `/?shot=domplein`, or photograph them all with `npm run build && npm run shots` (needs Chrome). On every pull request a workflow puts them side by side with the previous version; the pictures live on the `test-views` branch.
+Twenty fixed spots, listed in `src/shots.json`, always look the same for the same code and map data. Open one with `/?shot=domplein`, or photograph them all with `npm run build && npm run shots` (needs Chrome). On every pull request a workflow puts them side by side with the previous version; the pictures live on the `test-views` branch.
 
 ## Data
 
@@ -72,6 +83,7 @@ Sixteen fixed spots, listed in `src/shots.json`, always look the same for the sa
 - Buildings: 3DBAG LoD 2.2. Build year and height choose the brick, windows and roof.
 - Street names and addresses: PDOK Locatieserver.
 - Roof colours: the aerial photo of Beeldmateriaal Nederland, through PDOK. Shops and cafes: the BAG says where; the names are invented.
-- Invented: gables, cornices, chimneys, dormers, awnings, rooms, cellar doors, railings, windows, doors, shops, people, parked bikes, tree shapes.
+- Kinds of trees: tree map of the municipality of Utrecht. Lines and times: GTFS of OVapi.
+- Invented: gables, cornices, chimneys, dormers, awnings, rooms, cellar doors, railings, windows, doors, shops, people, parked bikes and cars, tree shapes.
 
 Who made what is in [CREDITS.md](CREDITS.md), and in the game under "All credits".

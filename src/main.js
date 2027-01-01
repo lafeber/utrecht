@@ -16,16 +16,25 @@ import { beyond } from './world/beyond.js';
 import { far, loadFar, updateFar } from './world/far.js';
 import { T } from './config.js';
 import { cls, floor, free, radius, stream, tiles } from './world/tiles.js';
-import { people } from './people.js';
+import { updateLitter } from './props/litter.js';
+import { updateScatter } from './props/scatter.js';
+import { updateTrees } from './props/trees.js';
+import { people } from './life/people.js';
+import { moveBirds } from './life/birds.js';
+import { bump, moveTraffic } from './life/traffic.js';
 import { carillon } from './audio.js';
 import { PLACES } from './places.js';
-import { cockpit } from './player/cockpit.js';
-import { begin, eye, eyePose, eQ, from, fromQ, goTo, land, move, P } from './player/player.js';
+import { lookAround } from './player/actions.js';
+import './player/body.js';
+import { capsize, seen } from './player/player.js';
+import { drawBoats, launch, my, sailing, swimmer } from './water/boats.js';
+import { begin, eye, eyePose, eQ, embark, from, fromQ, goTo, land, move, P, view } from './player/player.js';
 import { drawFloats, gather, stepFloats } from './water/float.js';
 import { updateWater, waterHeight } from './water/index.js';
 import { updateSpecks, updateSplash } from './water/splash.js';
-import { unseen } from './render/mirror.js';
-import { stairs } from './player/tower.js';
+import { boats } from './water/float.js';
+import { own } from './player/bike.js';
+import { keys } from './player/input.js';
 import { hud, streetName } from './ui/hud.js';
 import './ui/credits.js';
 
@@ -35,7 +44,6 @@ let prev = performance.now(),
   slow = 0,
   frames = 0,
   drawn = 0;
-unseen.add(cockpit);
 let tF = 0;
 /** The haze hides where the city ends: far off once the light version is there, else just past the loaded tiles. */
 function haze(near, end) {
@@ -47,6 +55,11 @@ function frame(now) {
   const raw = (now - prev) / 1000,
     dt = Math.min(raw, 0.05);
   prev = now;
+  advance(now, dt, raw);
+  draw(drawn++ ? dt : Infinity);
+}
+/** Everything that happens in dt seconds, except drawing it. */
+function advance(now, dt, raw = dt) {
   U.time.value += dt;
   let sp = 0;
   if ((tS -= dt) < 0) {
@@ -76,7 +89,7 @@ function frame(now) {
     haze(260, 640);
   } else {
     if (game.mode == 'play' && !game.pendingSpot && $('panel').hidden) sp = move(dt);
-    eyePose(sp);
+    eyePose(sp, dt);
     if (game.mode == 'land') {
       game.landT = Math.min(1, game.landT + dt / 2.6);
       const s = game.landT * game.landT * (3 - 2 * game.landT);
@@ -87,26 +100,21 @@ function frame(now) {
       if (game.landT == 1) {
         game.mode = 'play';
         $('hud').hidden = false;
-        cockpit.visible = P.bike;
       }
     } else {
-      camera.position.copy(eye);
+      camera.position.copy(seen);
       haze(110, radius * T + 90);
       camera.quaternion.copy(eQ);
     }
     focus.x = P.x;
     focus.z = P.z;
-    if (P.bike) {
-      cockpit.position.set(P.x - Math.sin(P.yaw) * 0.74, eye.y - 0.43, P.z - Math.cos(P.yaw) * 0.74);
-      cockpit.rotation.set(0, P.yaw + P.steer * 0.22, P.steer * 0.06, 'YXZ');
-    }
     if (game.mode == 'play') {
       carillon(dt);
       if ((tH -= dt) < 0) {
         tH = 0.1;
         hud(sp);
         streetName();
-        stairs();
+        lookAround();
       }
     }
     // slow machine: first fewer pixels, then no ambient occlusion and bloom, then fewer pixels again
@@ -120,14 +128,27 @@ function frame(now) {
       }
     }
   }
-  people(dt);
-  updateWater(dt, focus.x, focus.z, h => stepFloats(h, P.swim ? P : null));
+  game.seconds += dt;
+  moveTraffic(dt, P);
+  if (game.mode == 'play' && !P.swim && bump(P)) P.v *= 0.9;
+  people(dt, P);
+  moveBirds(dt, P);
+  updateTrees();
+  updateScatter();
+  updateLitter();
+  updateWater(dt, focus.x, focus.z, h => {
+    stepFloats(h, P.swim ? P : null, my.boat);
+    if (sailing(h)) capsize();
+  });
   if ((tF -= dt) < 0) {
     tF = 1;
     gather(focus.x, focus.z);
+    launch(focus.x, focus.z);
+    swimmer(P.swim ? P : null);
   }
   updateSplash(dt);
   drawFloats();
+  drawBoats();
   U.under.value =
     game.mode == 'play' && P.swim && camera.position.y < waterHeight(camera.position.x, camera.position.z) ? 1 : 0;
   U.wet.value = U.under.value ? 0 : Math.max(0, U.wet.value - dt * (P.swim ? 0.12 : 0.25));
@@ -135,7 +156,6 @@ function frame(now) {
   aimSun(game.mode == 'title' ? 800 : 300);
   beyond.position.set(focus.x, -7, focus.z);
   sky.position.copy(camera.position);
-  draw(drawn++ ? dt : Infinity);
 }
 setTime(0);
 if (shotName) {
@@ -148,4 +168,28 @@ if (shotName) {
   requestAnimationFrame(frame);
 }
 // for the console and the tests
-window.__game = { P, game, tiles, cls, floor, setTime, goTo, PLACES, renderer, free, begin, camera };
+window.__game = {
+  P,
+  game,
+  tiles,
+  cls,
+  floor,
+  setTime,
+  goTo,
+  PLACES,
+  renderer,
+  free,
+  begin,
+  camera,
+  my,
+  boats,
+  own,
+  keys,
+  embark,
+  view,
+  U,
+};
+/** Lets time pass without drawing; the tests use it. */
+window.__game.run = s => {
+  for (let t = 0; t < s; t += 1 / 30) advance(performance.now(), 1 / 30, 1);
+};

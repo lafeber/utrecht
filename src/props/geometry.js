@@ -21,24 +21,3 @@ export function tube(a, b, r, hex) {
   g.translate(...A.add(B).multiplyScalar(0.5));
   return tint(g, hex);
 }
-export function blob(r, x, y, z, hex, det = 2) {
-  const g = tint(new THREE.IcosahedronGeometry(r, det), hex),
-    p = g.attributes.position,
-    c = g.attributes.color,
-    v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const n = Math.sin((v.x * 5.1) / r) * Math.sin((v.y * 4.3) / r + 1) * Math.sin((v.z * 5.7) / r + 2),
-      k = 1 + n * 0.22,
-      l = 0.62 + 0.42 * ((v.y / r) * 0.5 + 0.5) + n * 0.2;
-    p.setXYZ(i, v.x * k + x, v.y * k * 0.88 + y, v.z * k + z);
-    c.setXYZ(i, c.getX(i) * l, c.getY(i) * l, c.getZ(i) * l);
-  }
-  for (let i = 0; i < p.count; i++) {
-    v.set(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - z).normalize();
-    g.attributes.normal.setXYZ(i, v.x, v.y, v.z);
-  }
-  return g;
-}
-export const wheel = z =>
-  tint(new THREE.TorusGeometry(0.34, 0.022, 5, 20).rotateY(Math.PI / 2).translate(0, 0.36, z), 0x151515);

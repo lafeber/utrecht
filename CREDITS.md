@@ -9,6 +9,8 @@
 - [Actueel Hoogtebestand Nederland (AHN)](https://www.ahn.nl/) by Rijkswaterstaat, the water authorities and the provinces, via PDOK. Open data. Height of streets, wharves, stairs and trees; holes filled, cut into tiles.
 - [Luchtfoto (aerial photo)](https://www.pdok.nl/introductie/-/article/pdok-luchtfoto-rgb-open-) by Beeldmateriaal Nederland, via PDOK. CC BY 4.0. Only used to give every roof its own average colour.
 - [Basisregistratie Adressen en Gebouwen (BAG)](https://www.pdok.nl/introductie/-/article/basisregistratie-adressen-en-gebouwen-ba-1) by Kadaster and the municipalities, via PDOK. Public domain. Tells which buildings hold a shop, a cafe or an office.
+- [Bomenkaart (tree map)](https://data.overheid.nl/) by Gemeente Utrecht. CC0 1.0. Kind and year of planting of the trees in the streets, brought back to eight kinds.
+- [GTFS timetable](https://gtfs.ovapi.nl/) by OVapi and the public transport companies. CC0 1.0. Routes and departures of one weekday: buses, trams and trains.
 - [PDOK Locatieserver](https://www.pdok.nl/) by Kadaster. Public service. Address search and street names, looked up while you play.
 
 ## Surfaces and skies
@@ -32,6 +34,15 @@
 - [kloofendal 48d partly cloudy puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Poly Haven. CC0 1.0. Brightest light cut off, made smaller.
 - [belfast sunset puresky](https://polyhaven.com/a/belfast_sunset_puresky) by Poly Haven. CC0 1.0. Brightest light cut off, made smaller.
 - [qwantani night puresky](https://polyhaven.com/a/qwantani_night_puresky) by Poly Haven. CC0 1.0. Brightest light cut off, made smaller.
+- [bark brown 02](https://polyhaven.com/a/bark_brown_02) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined.
+- [bark platanus](https://polyhaven.com/a/bark_platanus) by Dimitrios Savva. CC0 1.0. Made smaller; colour, slope and roughness joined.
+- [forest leaves 02](https://polyhaven.com/a/forest_leaves_02) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined.
+- [snow 02](https://polyhaven.com/a/snow_02) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined.
+- [qwantani sunrise puresky](https://polyhaven.com/a/qwantani_sunrise_puresky) by Greg Zaal, Jarod Guest. CC0 1.0. Made smaller and turned into one picture.
+- [qwantani dusk 2 puresky](https://polyhaven.com/a/qwantani_dusk_2_puresky) by Greg Zaal, Jarod Guest. CC0 1.0. Made smaller and turned into one picture.
+- [kloofendal overcast puresky](https://polyhaven.com/a/kloofendal_overcast_puresky) by Greg Zaal. CC0 1.0. Made smaller and turned into one picture.
+- [kloofendal misty morning puresky](https://polyhaven.com/a/kloofendal_misty_morning_puresky) by Greg Zaal. CC0 1.0. Made smaller and turned into one picture.
+- [LeafSet series](https://ambientcg.com/list?q=LeafSet) by Lennart Demes, ambientCG. CC0 1.0. Leaves of eight sets put together into twigs.
 
 ## Lettering
 

@@ -80,6 +80,26 @@
       "id": "brown_mud_leaves_01",
       "size": 1.3,
       "by": "Rob Tuytel"
+    },
+    {
+      "id": "bark_brown_02",
+      "size": 1.6,
+      "by": "Rob Tuytel"
+    },
+    {
+      "id": "bark_platanus",
+      "size": 1.6,
+      "by": "Dimitrios Savva"
+    },
+    {
+      "id": "forest_leaves_02",
+      "size": 2,
+      "by": "Rob Tuytel"
+    },
+    {
+      "id": "snow_02",
+      "size": 2,
+      "by": "Rob Tuytel"
     }
   ],
   "skies": [
@@ -94,6 +114,26 @@
     {
       "id": "qwantani_night_puresky",
       "for": "Night"
+    },
+    {
+      "id": "qwantani_sunrise_puresky",
+      "for": "Morning",
+      "by": "Greg Zaal, Jarod Guest"
+    },
+    {
+      "id": "qwantani_dusk_2_puresky",
+      "for": "Dusk",
+      "by": "Greg Zaal, Jarod Guest"
+    },
+    {
+      "id": "kloofendal_overcast_puresky",
+      "for": "Overcast",
+      "by": "Greg Zaal"
+    },
+    {
+      "id": "kloofendal_misty_morning_puresky",
+      "for": "Mist",
+      "by": "Greg Zaal"
     }
   ]
 }

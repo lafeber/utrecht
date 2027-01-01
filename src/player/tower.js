@@ -1,8 +1,9 @@
 // Up the Domtoren: 70 metres of stairs, in the time it takes to blink.
 import { $ } from '../dom.js';
-import { game, origin } from '../state.js';
+import { origin } from '../state.js';
 import { DOM } from '../world/landmarks.js';
 import { floor } from '../world/tiles.js';
+import { offer } from './actions.js';
 import { land, P, setBike } from './player.js';
 
 const at = (a, b) => {
@@ -10,26 +11,18 @@ const at = (a, b) => {
     s = Math.sin(DOM.turn);
   return [DOM.x + a * c - b * s - origin.x, origin.y - (DOM.y + a * s + b * c)];
 };
-let where = null,
-  busy = false;
-const button = $('climb');
+let busy = false;
 /** Offers the stairs when the player stands near them, at the bottom or on top. */
-export function stairs() {
+offer(() => {
+  if (P.swim || busy) return null;
   const [x, z] = at(0, 0),
-    d = Math.hypot(P.x - x, P.z - z),
-    up = P.y > 40,
-    now =
-      game.mode == 'play' && !P.swim && (up || d < 17) && floor(...at(0, -6.6)).h > 40 ? (up ? 'down' : 'up') : null;
-  if (now == where) return;
-  where = now;
-  button.hidden = !now;
-  button.textContent = now == 'up' ? 'E: climb the Domtoren' : 'E: back down';
-}
-export function takeStairs() {
-  if (!where || busy) return;
+    up = P.y > 40;
+  if (!up && (Math.hypot(P.x - x, P.z - z) > 17 || floor(...at(0, -6.6)).h < 40)) return null;
+  return { text: up ? 'back down' : 'climb the Domtoren', run: () => takeStairs(!up) };
+});
+function takeStairs(up) {
   busy = true;
-  const up = where == 'up',
-    fade = $('fade');
+  const fade = $('fade');
   fade.classList.add('on');
   setTimeout(() => {
     setBike(false);
@@ -49,7 +42,3 @@ export function takeStairs() {
     busy = false;
   }, 450);
 }
-button.onclick = () => {
-  takeStairs();
-  $('c').focus();
-};

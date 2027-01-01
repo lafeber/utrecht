@@ -6,6 +6,9 @@ import { scene } from '../render/engine.js';
 import { mats } from '../render/materials/index.js';
 import { waters } from '../render/mirror.js';
 import { G } from '../props/models.js';
+import { reap, rescatter, sow } from '../props/scatter.js';
+import { THINGS } from '../props/street.js';
+import { fell, plant, restale } from '../props/trees.js';
 import { miniTile } from '../ui/map.js';
 import { toast } from '../ui/toast.js';
 export const tiles = new Map();
@@ -110,47 +113,9 @@ function got(w, d) {
   add(surface(d.build, mats.build, { p: 3, n: 3, c: 3, u: 2, a: 4 }, true));
   if (d.trim) add(surface(d.trim, mats.trim, { p: 3, n: 3, c: 3 }, true));
   if (d.signs) add(surface(d.signs, mats.sign, { p: 3, n: 3, t: 2 }, false));
-  const col = new THREE.Color();
-  add(
-    inst(G.tree, mats.leaf, d.trees, (o, s, i, I) => {
-      // s is the height of the tree in metres
-      const v = Math.abs(Math.sin(i * 12.9 + s * 7.1)),
-        k = Math.max(0.42, Math.min(1.9, s / 9));
-      o.rotation.y = v * 40;
-      o.scale.set(k * (0.85 + v * 0.3), k, k * (0.85 + v * 0.3));
-      I.setColorAt(i, col.setHSL(0.24 + v * 0.05, 0.1, 0.62 + ((v * 7) % 1) * 0.3));
-    }),
-  );
-  add(
-    inst(G.shrub, mats.leaf, d.shrubs, (o, s) => {
-      o.scale.setScalar(s);
-      o.rotation.y = s * 30;
-    }),
-  );
   add(inst(G.lamp, mats.prop, d.lamps));
   add(inst(G.head, mats.lampHead, d.lamps), false, false);
   add(inst(G.pool, mats.pool, d.lamps, null, false), false, false);
-  add(inst(G.post, mats.prop, d.posts));
-  add(
-    inst(G.bike, mats.prop, d.bikes, (o, r, i, I) => {
-      o.rotation.y = r;
-      o.rotation.z = 0.12;
-      I.setColorAt(i, col.setHSL((r * 3) % 1, 0.3, 0.75));
-    }),
-  );
-  if (d.terrace) {
-    const hue = (o, r, i, I) => {
-      o.rotation.y = r;
-      I.setColorAt(
-        i,
-        col.setHex(
-          [0xd8cfb8, 0xa8322a, 0x2f5a46, 0xe0dccf, 0x24405e][Math.floor(Math.abs(d.terrace[i * 4] * 3.7)) % 5],
-        ),
-      );
-    };
-    add(inst(G.table, mats.prop, d.terrace, (o, r) => (o.rotation.y = r)));
-    add(inst(G.parasol, mats.prop, d.terrace, hue));
-  }
   if (t.group) dispose(t.group); // a second try
   const tries = (t.tries ?? 0) + 1;
   Object.assign(t, {
@@ -170,9 +135,36 @@ function got(w, d) {
   });
   place(t);
   scene.add(g);
+  plant(t, d.trees, d.treeKinds);
+  for (const [name, list] of [
+    ['shrub', d.shrubs],
+    ['post', d.posts],
+    ['bike', d.bikes],
+    ['table', d.terrace],
+    ['parasol', d.terrace],
+    ['hedge', d.hedges],
+    ['car', some(d.cars, i => i % 6 != 3)],
+    ['van', some(d.cars, i => i % 6 == 3)],
+    ['bulb', d.bulbs],
+  ])
+    sow(t, name, list);
+  for (let k = 0; k < THINGS.length; k++) {
+    const list = [];
+    for (let i = 0; i < (d.thingKinds?.length ?? 0); i++)
+      if (d.thingKinds[i] == k) list.push(...d.things.subarray(i * 4, i * 4 + 4));
+    sow(t, `thing${k}`, list);
+  }
+}
+/** Those of a list of things, four numbers each, for which keep(index) is true. */
+function some(list, keep) {
+  const out = [];
+  for (let i = 0; i < (list?.length ?? 0) / 4; i++) if (keep(i)) out.push(...list.subarray(i * 4, i * 4 + 4));
+  return out;
 }
 export function place(t) {
   t.group?.position.set((t.tx + 0.5) * T - origin.x, 0, origin.y - (t.ty + 0.5) * T);
+  restale();
+  rescatter();
 }
 function dispose(group) {
   scene.remove(group);
@@ -184,6 +176,8 @@ function dispose(group) {
 }
 function drop(t) {
   if (t.group) dispose(t.group);
+  fell(t);
+  reap(t);
   tiles.delete(key(t.tx, t.ty));
 }
 export function stream() {

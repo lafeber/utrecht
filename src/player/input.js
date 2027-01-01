@@ -4,9 +4,25 @@ import { game } from '../state.js';
 import { setTime } from '../render/sky.js';
 import { bell } from '../audio.js';
 import { panel } from '../ui/panel.js';
-import { jump, P, setBike } from './player.js';
-import { takeStairs } from './tower.js';
+import { U } from '../render/uniforms.js';
+import { my } from '../water/boats.js';
+import { act, offer } from './actions.js';
+import { fetchBike, fishing, park } from './bike.js';
+import { boarding } from '../water/boats.js';
+import { disembark, embark, jump, P, setBike, view } from './player.js';
+import './tower.js';
 
+/** On or off the bike. */
+export function bike() {
+  if (P.swim || my.boat || game.mode != 'play') return;
+  if (P.bike) {
+    setBike(false);
+    park(P);
+  } else if (fetchBike(P, U.time.value)) setBike(true);
+}
+offer(() => my.boat && { text: 'step out', run: disembark });
+offer(() => (P.bike ? null : fishing(P)));
+offer(() => (P.bike || P.climb ? null : boarding(P, embark)));
 export const keys = new Set(),
   joy = { x: 0, y: 0, up: 0 };
 addEventListener('keydown', e => {
@@ -18,8 +34,9 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (/Arrow|Space/.test(e.code)) e.preventDefault();
   if (e.repeat) return;
-  if (e.code == 'KeyB' && !P.swim) setBike(!P.bike);
-  if (e.code == 'KeyE') takeStairs();
+  if (e.code == 'KeyB') bike();
+  if (e.code == 'KeyF' || (e.code == 'KeyE' && !my.boat)) act();
+  if (e.code == 'KeyV') view.third = !view.third;
   if (e.code == 'KeyT') setTime((game.tod + 1) % 3);
   if (e.code == 'KeyP') {
     document.exitPointerLock?.();

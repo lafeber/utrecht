@@ -1,4 +1,6 @@
 // Builds one finished tile: ground that follows the terrain, wharves, quay walls, vaulted bridges, buildings, props.
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import earcut from 'earcut';
 import { BASE, DEPTH, RES, T } from '../../src/config.js';
 import { hash, strHash } from '../../src/world/worker/random.js';
@@ -9,6 +11,7 @@ import { pack } from '../../src/world/format.js';
 import { cell, distance, HOLE, N, sample, scan } from './grid.mjs';
 import { drape, edges } from './mesh.mjs';
 import { clip, cutLine, facade } from './facade.mjs';
+import { furnish } from './street.mjs';
 import { roofColour } from './photo.mjs';
 import { DOM } from '../../src/world/landmarks.js';
 import { DOM_FAR, DOMKERK, domtoren, gothic } from './landmarks.mjs';
@@ -25,6 +28,29 @@ const spread = v => {
   v = v.filter(h => h != HOLE).sort((a, b) => a - b);
   return [0.2, 0.5, 0.8].map(q => v[Math.floor(v.length * q)] ?? 0);
 };
+/** Kind and year of planting of the trees of the city, per square of 20 m; see scripts/life.mjs. */
+const planted = new Map();
+for (const [x, y, kind, year] of JSON.parse(
+  gunzipSync(readFileSync(new URL('../data/trees.json.gz', import.meta.url))),
+)) {
+  const k = `${Math.floor(x / 200)},${Math.floor(y / 200)}`;
+  if (!planted.has(k)) planted.set(k, []);
+  planted.get(k).push([x / 10 + 677 * 200, y / 10 + 2272 * 200, kind, year]);
+}
+/** The tree of the city that stands nearest to a tree in the BGT, if they are the same. */
+function species(x, y) {
+  const i = Math.floor((x - 677 * 200) / 20),
+    j = Math.floor((y - 2272 * 200) / 20);
+  let best = null,
+    d = 3.5;
+  for (let a = -1; a <= 1; a++)
+    for (let b = -1; b <= 1; b++)
+      for (const t of planted.get(`${i + a},${j + b}`) ?? []) {
+        const q = Math.hypot(t[0] - x, t[1] - y);
+        if (q < d) ((d = q), (best = t));
+      }
+  return best;
+}
 const ARCADE = 4.5; // metres a house may reach out over the pavement; what goes on further is a cellar below the street
 
 /** photos: see photo.mjs; uses: what buildings are for, by the number of the building. Both may be left out. */
@@ -775,6 +801,7 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
 
   // --- things on points: x, z, a number of its own, height
   const trees = [],
+    treeKinds = [],
     lamps = [],
     posts = [],
     bikes = [];
@@ -790,6 +817,7 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
         if (i >= 0 && g.dsm[i] != HOLE && !foot[i]) hi = Math.max(hi, g.dsm[i] - o.h);
       }
     trees.push(f.at[0], -f.at[1], hi > 2.5 ? Math.min(28, hi) : 6 + hash(f.at[0]) * 4, o.h);
+    treeKinds.push(species(f.at[0] + g.cx, f.at[1] + g.cy)?.[2] ?? 255);
   }
   for (const f of L('paal')) {
     if (!f.at || !inside(f.at)) continue;
@@ -818,6 +846,8 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
         if (o.c == 4) bikes.push(x, z, Math.atan2(n[0], n[2]) + (hash(i + s) - 0.5) * 0.35, o.h);
       }
     }
+
+  const loose = furnish({ L, at, spot, inside, hash, trim, parts, terrace, block: blockAt, level });
 
   // --- the tile from afar: blocks, tree tops and a small map
   const far = { p: [], c: [], i: [] };
@@ -946,6 +976,12 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
     up,
     upH: delta(upH),
     trees: F(trees),
+    treeKinds: Uint8Array.from(treeKinds),
+    things: F(loose.things),
+    thingKinds: Uint8Array.from(loose.kinds),
+    hedges: F(loose.hedges),
+    cars: F(loose.cars),
+    bulbs: F(loose.bulbs),
     lamps: F(lamps),
     posts: F(posts),
     shrubs: F(shrubs),

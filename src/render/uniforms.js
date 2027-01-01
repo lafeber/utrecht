@@ -8,6 +8,8 @@ export const U = {
   sunC: { value: new THREE.Color() },
   photo: { value: null }, // the sky photo, what its brightest value stands for, and how far it is turned
   photoK: { value: new THREE.Vector2(0, 0) },
+  wind: { value: 0.6 }, // 0 still, 1 a storm
+  season: { value: 0 }, // 0 summer, 1 autumn, 2 winter, 3 spring
   sunD: { value: new THREE.Vector3(0, 1, 0) },
   // water: level near the player, its colour, whether the eye is below it, and how wet the lens is
   level: { value: -1e3 },
