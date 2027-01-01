@@ -56,7 +56,7 @@ The names above the shops are real: `scripts/shops.mjs` fetches them from OpenSt
 
 - **Trees** grow from a few rules per kind (`src/props/trees.js`); the twigs at their ends are photographed leaves, put together by `scripts/leaves.mjs`. The tree map of the municipality says which of eight kinds stands where (`scripts/data/trees.json.gz`).
 - **People** are one body bent by the graphics card (`src/life/figure.js`), with angles from `src/life/pose.js`: walking, sitting, cycling. Hats, coats, bags and hair are switched on per person, so everybody together is two draw calls. They are not scans and not recordings of real movement.
-- **Buses, trams and trains** follow `src/assets/lines.json`: routes and departures of one weekday from the GTFS file of OVapi, made by `scripts/life.mjs`. Live positions would need a server of our own, because that source cannot be read from a browser.
+- **Buses, trams and trains** follow `src/assets/lines.json`: routes and departures of one weekday from the GTFS file of OVapi, made by `scripts/lines.mjs`. Live positions would need a server of our own, because that source cannot be read from a browser.
 - **Small things** in the street come from the BGT (`scripts/city/street.mjs`); parked cars, planters, strings of lights and marks on the cycleways are made up.
 
 ## Boats
