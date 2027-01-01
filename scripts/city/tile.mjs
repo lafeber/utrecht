@@ -14,7 +14,8 @@ import { clip, cutLine, facade } from './facade.mjs';
 import { furnish } from './street.mjs';
 import { roofColour } from './photo.mjs';
 import { DOM, LOOKS, MILL } from '../../src/world/landmarks.js';
-import { DOM_FAR, DOMKERK, domtoren, gothic } from './landmarks.mjs';
+import { DOM_DARK, DOM_FAR, domtoren } from './domtoren.mjs';
+import { DOMKERK, gothic } from './landmarks.mjs';
 import { gather, terrain } from './terrain.mjs';
 import { dress, roofs, Trim } from './trim.mjs';
 
@@ -630,7 +631,7 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
     if (look) S.wall = look.wall;
     if (f.id.endsWith(DOM.pand)) {
       const y = at('street', dom[0] + 14, dom[1] + 4);
-      domtoren(trim, B, [dom[0], -dom[1]], y, S.seed);
+      domtoren(B, [dom[0], -dom[1]], y, S.seed);
       S.dom = y;
       styles[k] = S;
       count++;
@@ -860,24 +861,41 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
       r = rings[0]?.[0];
     if (!S || !r) return;
     if (S.dom != null) {
-      for (const [w, h0, h1, m] of DOM_FAR) {
+      const put = (q, a, h, col) => {
+        far.p.push(
+          Math.round((dom[0] + Math.cos(a) * q) * 10),
+          Math.round((S.dom + h) * 10),
+          Math.round(-(dom[1] + Math.sin(a) * q) * 10),
+        );
+        far.c.push(...col.map(v => Math.round(255 * v)));
+      };
+      for (const [w0, w1, h0, h1, m, col] of DOM_FAR) {
         const n = far.p.length / 3,
-          pts = Array.from({ length: m }, (_, i) => {
-            const a = DOM.turn + ((i + 0.5) / m) * 2 * Math.PI,
-              q = w / Math.cos(Math.PI / m);
-            return [dom[0] + Math.cos(a) * q, dom[1] + Math.sin(a) * q];
-          });
-        for (const h of [h0, h1])
-          for (const p of pts) {
-            far.p.push(Math.round(p[0] * 10), Math.round((S.dom + h) * 10), Math.round(-p[1] * 10));
-            far.c.push(...(w < 6 ? [122, 116, 100] : [92, 74, 56]));
-          }
+          turn = i => DOM.turn + ((i + 0.5) / m) * 2 * Math.PI;
+        for (const [w, h] of [
+          [w0, h0],
+          [w1, h1],
+        ])
+          for (let i = 0; i < m; i++) put(w / Math.cos(Math.PI / m), turn(i), h, col);
         for (let i = 0; i < m; i++) {
           const j = (i + 1) % m;
           far.i.push(n + i, n + j, n + m + i, n + m + i, n + j, n + m + j);
           if (i > 1) far.i.push(n + m, n + m + i - 1, n + m + i);
         }
       }
+      for (const [w, m, x, wide, h0, h1] of DOM_DARK)
+        for (let i = 0; i < m; i++) {
+          const a = DOM.turn + (i / m) * 2 * Math.PI,
+            n = far.p.length / 3;
+          for (const [u, h] of [
+            [x - wide / 2, h0],
+            [x + wide / 2, h0],
+            [x - wide / 2, h1],
+            [x + wide / 2, h1],
+          ])
+            put(Math.hypot(w + 0.15, u), a + Math.atan2(u, w + 0.15), h, [0.1, 0.075, 0.055]);
+          far.i.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
+        }
       return;
     }
     const line = r.filter((p, i) => {
@@ -953,7 +971,7 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
         q = t - w * Math.round(t / w), // from the middle of a side of the lantern
         e = t - w * (Math.floor(t / w) + 0.5); // from its corner
       top[i] =
-        m > DOM.half - 0.45 || d * Math.cos(q) < 4.9 || (d * Math.cos(e) < 6.1 && Math.abs(d * Math.sin(e)) < 0.5)
+        m > DOM.half - 0.45 || d * Math.cos(q) < 6.35 || (d * Math.cos(e) < 7.4 && Math.abs(d * Math.sin(e)) < 0.5)
           ? 12
           : 4;
       topH[i] = y;

@@ -9,7 +9,21 @@ export const building = patch(
   ],
   `
     vec2 q=v_aU;float W=v_aP.x,H=v_aP.y,sd=v_aP.z,fw=floor(v_aP.w+.5),st=mod(fw,16.),dr=mod(floor(fw/16.),2.),use=floor(fw/32.),px=length(fwidth(q));
-    if(st<9.){
+    if(st==7.){gBump=0.;gR=.55;gE+=vec3(1.,.72,.38)*uNight*.05*C;}
+    else if(st==8.){ // dressed stone of mouldings and tracery: smooth, pale where rain washes it, sooty elsewhere
+      vec3 s=scan(3,q*1.1+sd,.5);C*=mix(1.,dot(s,vec3(.4)),.5);gBump=.5;float soot=fbm(vec2(q.x*.5,q.y*.16)+3.);
+      C*=mix(vec3(1.12,1.08,1.),vec3(.5,.47,.42),smoothstep(.38,.72,soot));C*=.84+.3*fbm(q*2.1);
+      gE+=C*vec3(1.,.7,.36)*uNight*.3*exp(-max(q.y-20.,0.)*.006);}
+    else if(st==6.){ // tuff: rough blocks that all weathered in their own way, some replaced by lighter stone
+      float cr=.3,row=floor(q.y/cr),bl=.58+.2*h21(vec2(row,3.1));vec2 bx=vec2(q.x/bl+h21(vec2(row,7.7)),q.y/cr),id=floor(bx),fb=fract(bx);
+      float far_=1.-smoothstep(.12,.4,px),h1_=h21(id+.5),h2_=h21(id.yx+19.3),zone=fbm(q*.16+5.),grime=fbm(vec2(q.x*.45,q.y*.13)+11.);
+      vec3 tone=mix(vec3(.8,.71,.58),vec3(1.2,1.1,.9),h1_);tone=mix(tone,vec3(.52,.47,.42),step(.84,h2_+zone*.25-.1)*.8);tone=mix(tone,vec3(1.45,1.43,1.34),step(.9,fract(h1_*13.7)+(zone-.5)*.25)*.75);
+      tone=mix(tone,vec3(1.2,.98,.7),step(.78,fract(h2_*7.3))*.5);C*=mix(vec3(.93,.89,.82),tone,far_);
+      float jt=max(smoothstep(.045+px/bl,.0,min(fb.x,1.-fb.x)*bl*1.6),smoothstep(.045+px/cr,.0,min(fb.y,1.-fb.y)*cr*3.));C*=1.-.32*jt*far_;
+vec3 s=scan(3,q*.9+id*.37,.6);C*=mix(1.,dot(s,vec3(.4)),.8)*(.82+.36*vn(q*14.)*far_+.0);gBump=1.1;
+      C*=mix(1.,.5,smoothstep(.45,.8,grime)*.75);C*=.86+.28*fbm(q*.7);
+      gE+=C*vec3(1.,.7,.36)*uNight*.32*(.55+.45*fbm(q*vec2(.4,.1)))*exp(-max(q.y-20.,0.)*.006);}
+    else if(st<9.){
       // which brick: rough hand-made ones on old houses, neat ones on later ones, plaster on the light ones
       float light=step(.68,min(C.r,min(C.g,C.b))),pick=fract(sd*53.7);vec3 N=normalize(cross(dFdx(vL),dFdy(vL)));vec2 at=q+vec2(floor(sd*97.)*.37,0.);
       if(st==3.){C*=scan(4,at,.7);gBump=1.2;}

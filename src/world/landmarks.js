@@ -4,8 +4,8 @@ export const DOM = {
   x: 136777.45,
   y: 455854.95,
   turn: Math.atan2(6.1, 18.4),
-  gallery: 70,
-  half: 8,
+  gallery: 68.1,
+  half: 8.65,
 };
 /** Buildings whose walls we know; anything else is guessed from its age. wall: colour, linear. */
 export const LOOKS = [{ name: 'De Inktpot', x: 136347, y: 455482, reach: 45, wall: [0.3, 0.14, 0.1] }];

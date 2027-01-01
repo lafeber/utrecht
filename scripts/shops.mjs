@@ -38,6 +38,8 @@ if (!data) process.exit(1);
 const list = [];
 for (const { tags: t, lat, lon, center } of data.elements) {
   if (/^(vacant|no|yes;no)$/.test(t.shop ?? '') || t['disused:shop'] || t.name.length > 44) continue;
+  // what is inside a mall or upstairs has no front on the street
+  if (t.indoor == 'yes' || t.indoor == 'room' || (t.level && !t.level.split(';').includes('0'))) continue;
   const [x, y] = toRd(lat ?? center.lat, lon ?? center.lon),
     what = t.amenity ?? t.shop ?? t.tourism ?? t.craft,
     // 1 a shop, 2 somewhere to eat or drink, 3 anything else: no goods in the window
