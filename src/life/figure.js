@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render/engine.js';
 import { patch, std } from '../render/materials/patch.js';
+import { unseen } from '../render/mirror.js';
 import { HIP } from './pose.js';
 
 const TORSO = 0,
@@ -98,7 +99,7 @@ function loft(rings, sides, limb, slot, option = 0, closed = true) {
 const ball = (r, x, y, z, a = 10, b = 7) => new THREE.SphereGeometry(r, a, b).translate(x, y, z);
 /** Part of a shell around the skull: keep(direction) says where there is hair. */
 function shell(grow, keep, fine) {
-  const g = new THREE.SphereGeometry(1, fine ? 22 : 10, fine ? 16 : 8),
+  const g = new THREE.SphereGeometry(1, fine ? 22 : rough ? 6 : 10, fine ? 16 : rough ? 5 : 8),
     p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const v = new THREE.Vector3().fromBufferAttribute(p, i),
@@ -118,9 +119,12 @@ function skull(v) {
     z = v.z * (v.z > 0 ? 0.104 : 0.096) * (1 - 0.1 * t) - 0.012 * t * (v.z < 0.2 ? 1 : 0);
   return new THREE.Vector3(x, y, z);
 }
-function build(fine) {
-  const S = fine ? 16 : 7,
-    L = fine ? 11 : 5,
+let rough = false;
+/** fine: for near by; plain: for across the street; neither: a hint of somebody far off. */
+function build(fine, plain = true) {
+  rough = !fine && !plain;
+  const S = fine ? 16 : rough ? 5 : 7,
+    L = fine ? 11 : rough ? 3 : 5,
     out = [];
   // --- torso
   const torso = [
@@ -150,7 +154,7 @@ function build(fine) {
     ),
   );
   // --- head
-  const head = new THREE.SphereGeometry(1, fine ? 24 : 9, fine ? 18 : 7),
+  const head = new THREE.SphereGeometry(1, fine ? 24 : rough ? 6 : 9, fine ? 18 : rough ? 5 : 7),
     p = head.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const v = new THREE.Vector3().fromBufferAttribute(p, i),
@@ -278,7 +282,7 @@ function build(fine) {
     out.push(
       loft(fine ? leg : leg.filter((_, i) => i != 1 && i != 4 && i != 5 && i != 7 && i != 9 && i != 11), L, limb, LEGS),
     );
-    const shoe = new THREE.SphereGeometry(1, fine ? 12 : 7, fine ? 9 : 5),
+    const shoe = new THREE.SphereGeometry(1, fine ? 12 : rough ? 4 : 7, fine ? 9 : rough ? 3 : 5),
       q = shoe.attributes.position;
     for (let i = 0; i < q.count; i++) {
       const v = new THREE.Vector3().fromBufferAttribute(q, i),
@@ -457,6 +461,11 @@ function build(fine) {
       ),
     );
   }
+  // far off only what shows in the outline
+  if (rough)
+    for (let i = out.length - 1; i >= 0; i--)
+      if (![0, HAS.short, HAS.long, HAS.backpack, HAS.coat, HAS.skirt].includes(out[i].attributes.aB.getW(0) >> 4))
+        out.splice(i, 1);
   return mergeGeometries(out.map(g => (g.index ? g : mark(g, TORSO, COAT))));
 }
 
@@ -525,8 +534,8 @@ shade.customProgramCacheKey = () => 'figure-shade';
 
 const sets = [];
 /** Room for n people, drawn in detail nearby (`fine`) or plainly. */
-function set(fine, n) {
-  const g = build(fine),
+function set(fine, n, plain = true) {
+  const g = build(fine, plain),
     I = new THREE.InstancedMesh(g, skin, n);
   for (const k of ['aL', 'aA', 'aM', 'aC', 'aO']) {
     const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
@@ -544,16 +553,32 @@ function set(fine, n) {
 /** Others that want to draw figures: called each time, before the picture is finished. */
 export const crew = [];
 const near = set(true, 48),
-  far = set(false, 130),
+  // those in detail throw the shadow of the plain body
+  dim = set(false, 48),
+  far = set(false, 90),
+  hint = set(false, 130, false),
   o = new THREE.Object3D();
+near.castShadow = hint.castShadow = false;
+dim.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+dim.receiveShadow = false;
+unseen.add(dim);
 export const figures = { detail: 20 }; // metres; the settings for quality change it
 export function clearFigures() {
-  near.count = far.count = 0;
+  near.count = far.count = dim.count = hint.count = 0;
 }
 /** Draws one person: feet at (x, y, z), looking along -z turned by `a`. `d`: distance to the camera. */
 export function drawFigure(x, y, z, a, look, p, d, tilt = 0) {
-  const I = d < figures.detail && near.count < near.instanceMatrix.count ? near : far;
+  const I =
+    d < figures.detail && near.count < near.instanceMatrix.count
+      ? near
+      : d < 42 && far.count < far.instanceMatrix.count
+        ? far
+        : hint;
   if (I.count >= I.instanceMatrix.count) return;
+  if (I == near) add(dim, x, y, z, a, look, p, tilt);
+  add(I, x, y, z, a, look, p, tilt);
+}
+function add(I, x, y, z, a, look, p, tilt) {
   const i = I.count++,
     G = I.geometry.attributes;
   o.position.set(x, y - p.drop * look.tall, z);

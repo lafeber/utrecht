@@ -12,7 +12,7 @@ import { loadScans } from './render/scans.js';
 import { draw } from './render/post.js';
 import { far, loadFar } from './world/far.js';
 import { beyond } from './world/beyond.js';
-import { floor, setRadius, stream, tiles } from './world/tiles.js';
+import { floor, lodTiles, setRadius, stream, tiles } from './world/tiles.js';
 import { drawFloats, gather, stepFloats } from './water/float.js';
 import { drawBoats, launch, sailing } from './water/boats.js';
 import { updateWater } from './water/index.js';
@@ -59,6 +59,7 @@ export async function takeShot(name) {
     camera.position.y += y;
     camera.lookAt(...at([shot.to[0], shot.to[1], shot.to[2] + y]));
   }
+  lodTiles(focus.x, focus.z);
   updateTrees(true);
   updateScatter(true);
   updateLitter(true);

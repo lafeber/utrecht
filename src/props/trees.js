@@ -280,7 +280,12 @@ function set(k, v, part) {
         scene.add(I);
         return I;
       };
-    sets.set(key, { wood: make(w, k == 1 ? planeWood : wood, true), leaf: make(l, leaves, true), n: 0, max: n });
+    sets.set(key, {
+      wood: make(w, k == 1 ? planeWood : wood, part < 2),
+      leaf: make(l, leaves, part < 2),
+      n: 0,
+      max: n,
+    });
   }
   return sets.get(key);
 }
@@ -335,7 +340,7 @@ export function updateTrees(force = false) {
       const x = gx + q.x,
         z = gz + q.z,
         d = Math.hypot(x - at.x, z - at.z, (q.y - at.y) * 0.7),
-        s = set(q.k, Math.floor(q.v * 53) % VARIANTS, d < near.trees ? 0 : 1);
+        s = set(q.k, Math.floor(q.v * 53) % VARIANTS, d < near.trees ? 0 : d < near.trees * 2.3 ? 1 : 2);
       if (s.n >= s.max) continue;
       o.position.set(x, q.y - 0.05, z);
       o.rotation.set(0, q.v * 40, 0);

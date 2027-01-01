@@ -26,7 +26,7 @@ import './ui/bigmap.js';
 import { beyond } from './world/beyond.js';
 import { far, loadFar, updateFar } from './world/far.js';
 import { T } from './config.js';
-import { cls, floor, free, radius, stream, tiles } from './world/tiles.js';
+import { cls, floor, free, lodTiles, radius, stream, tiles } from './world/tiles.js';
 import { updateLitter } from './props/litter.js';
 import { updateScatter } from './props/scatter.js';
 import { updateTrees } from './props/trees.js';
@@ -90,6 +90,7 @@ function advance(now, dt) {
     tS = 0.25;
     stream();
     updateFar();
+    lodTiles(focus.x, focus.z);
   }
   if (game.pendingSpot && cls(P.x, P.z) >= 0) {
     const p = free(P.x, P.z);
@@ -201,7 +202,7 @@ if (shotName) {
     const result = await measure(
       +ride,
       (now, dt) => advance(now, dt),
-      () => (draw(1 / 60), count(0)),
+      dt => (draw(dt), count(0)),
     );
     $('meter').hidden = false;
     $('meter').textContent = JSON.stringify(result, null, 1);
@@ -236,6 +237,8 @@ window.__game = {
   embark,
   view,
   U,
+  scene,
+  drawOnce: () => draw(Infinity),
 };
 /** Lets time pass without drawing; the tests use it. */
 window.__game.run = s => {

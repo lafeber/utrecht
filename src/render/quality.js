@@ -5,7 +5,7 @@ import { figures } from '../life/figure.js';
 import { lawn } from '../props/litter.js';
 import { reach, rescatter } from '../props/scatter.js';
 import { near, restale } from '../props/trees.js';
-import { setRadius } from '../world/tiles.js';
+import { fine, setRadius } from '../world/tiles.js';
 import { renderer, size } from './engine.js';
 import { effects } from './post.js';
 import { sun } from './sun.js';
@@ -22,8 +22,9 @@ export const LEVELS = {
     trees: 22,
     grass: 0,
     people: 0.45,
-    detail: 8,
+    detail: 5,
     tiles: 1,
+    trim: 45,
   },
   medium: {
     pixels: 1,
@@ -36,8 +37,9 @@ export const LEVELS = {
     trees: 38,
     grass: 11,
     people: 0.75,
-    detail: 14,
+    detail: 9,
     tiles: 2,
+    trim: 90,
   },
   high: {
     pixels: 1.75,
@@ -50,8 +52,9 @@ export const LEVELS = {
     trees: 55,
     grass: 17,
     people: 1,
-    detail: 20,
+    detail: 14,
     tiles: 2,
+    trim: 140,
   },
 };
 export const level = { now: null, chosen: 'auto', far: 300 };
@@ -73,6 +76,7 @@ export function setLevel(name) {
   crowd.k = q.people;
   figures.detail = q.detail;
   setRadius(q.tiles);
+  Object.assign(fine, { far: q.trim, shadow: q.shade });
   rescatter();
   restale();
   size();

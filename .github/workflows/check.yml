@@ -43,6 +43,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'views-${{ matrix.side }}', path: shots }
+      - name: Measure the fixed ride
+        if: matrix.side == 'after'
+        run: node scripts/ride.mjs 16 && cp ride.md shots/ride.md || (cp ride.md shots/ride.md; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.side == 'after'
+        with: { name: ride, path: shots/ride.md }
 
   compare:
     if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
@@ -63,6 +69,7 @@ jobs:
         run: >
           node scripts/compare-shots.mjs views/views-before views/views-after compare
           https://raw.githubusercontent.com/${{ github.repository }}/test-views/pr-${{ github.event.number }}/${{ github.run_id }}
+      - run: cat views/ride/ride.md >> compare/README.md || true
       - name: Put them in the pull request
         env:
           GH_TOKEN: ${{ github.token }}
