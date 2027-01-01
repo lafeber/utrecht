@@ -6,7 +6,7 @@ on:
       job:
         description: What to make
         type: choice
-        options: [city, scans, sample, life, shops, lines]
+        options: [city, scans, sample, life, shops, lines, streetviews]
         default: city
   push:
     branches: [main]
@@ -142,3 +142,22 @@ jobs:
           cd lines && git init -q -b lines && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Lines of public transport'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" lines
+
+  # A list of the open street photos of Mapillary. Needs the secret MAPILLARY_TOKEN.
+  streetviews:
+    if: inputs.job == 'streetviews'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir views && node scripts/streetviews.mjs views/views.json
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+      - run: |
+          cd views && git init -q -b streetviews && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'List of street photos on Mapillary, CC BY-SA 4.0'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" streetviews
