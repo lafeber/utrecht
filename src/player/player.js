@@ -11,9 +11,12 @@ import { U } from '../render/uniforms.js';
 import { field, level, waterAt, waterHeight } from '../water/index.js';
 import { bubbles, splash } from '../water/splash.js';
 import { shove } from '../water/float.js';
-import { plunge } from '../audio.js';
+import { crash, plunge } from '../audio.js';
 import { EYES, landing, swimStep, TALL } from './swim.js';
-import { cockpit } from './cockpit.js';
+import { aboard, ashore, my, seatOf, steer, swimmer } from '../water/boats.js';
+import { BOATS } from '../water/hull.js';
+import { own, park, rideOn } from './bike.js';
+import { toast } from '../ui/toast.js';
 import { joy, keys } from './input.js';
 export const P = {
   x: 15,
@@ -31,12 +34,17 @@ export const P = {
   air: false, // jumped, and not down yet
   swim: 0, // how much of the body is under water
   climb: null, // on the way out of the water
+  hop: null, // the eye on its way from one seat to another
 };
+/** Seen from behind, or through one's own eyes. */
+export const view = { third: false };
 export const from = new THREE.Vector3(),
   fromQ = new THREE.Quaternion();
 export function setBike(b) {
   P.bike = b;
-  cockpit.visible = b && game.mode == 'play';
+  P.v = 0;
+  P.steer = 0;
+  own.fall = 0;
   $('bBike').textContent = b ? 'Walk' : 'Take the bike';
 }
 export function goTo(x, y) {
@@ -86,14 +94,32 @@ export function move(dt) {
   const run = k('ShiftLeft', 'ShiftRight'),
     sn = Math.sin(P.yaw),
     cs = Math.cos(P.yaw);
+  if (my.boat) return sail(dt, f, s - turn, k('KeyE') - k('KeyQ'));
   if (P.swim) {
     P.yaw += turn * dt * 1.9;
     return swimming(dt, f, s, run, k('Space') || joy.up, k('KeyC', 'ControlLeft'));
   }
   if (P.bike) {
-    P.v += (f > 0 ? (run ? 9.5 : 6) - P.v : f < 0 ? -1.2 - P.v : -P.v) * dt * (f > 0 ? 0.7 : f < 0 ? 2.2 : 0.35);
+    if (own.fall) {
+      // down on the ground for a moment
+      own.fall = Math.min(1, own.fall + dt * 2.6);
+      P.v *= Math.exp(-4 * dt);
+      if ((own.down += dt) > 1.5) {
+        setBike(false);
+        park(P);
+      }
+      f = s = turn = 0;
+    }
+    const why = rideOn(P, f, run, dt);
+    if (why && !own.fall) {
+      own.fall = 0.01;
+      own.down = 0;
+      crash(P.v);
+      toast(why[0], why[1], 4000);
+    }
     P.steer = lerp(P.steer, clamp(turn - s, -1, 1), Math.min(1, dt * 6));
-    P.yaw += P.steer * dt * clamp(Math.abs(P.v) * 0.45, 0, 1.5);
+    // a turn needs speed, and at speed it gets wide
+    P.yaw += P.steer * dt * clamp(Math.abs(P.v) * 0.5, 0, 1.5) * (1 - 0.035 * Math.abs(P.v));
     P.vx = -sn * P.v;
     P.vz = -cs * P.v;
   } else {
@@ -169,12 +195,90 @@ function enter() {
   const speed = Math.hypot(P.vy, P.vx * 0.5, P.vz * 0.5);
   P.air = false;
   P.swim = 0.01;
-  if (P.bike) setBike(false);
+  if (P.bike) {
+    setBike(false);
+    park(P, true);
+    toast('There goes your bike', 'It lies on the bottom now. From the quay you can fish it up.', 6000);
+  }
   splash(P.x, P.z, speed);
   shove(P.x, P.z, speed * 0.06);
   plunge(speed);
   U.wet.value = 1;
   happened.splash = { x: P.x, z: P.z, t: U.time.value };
+}
+/** In a boat: the keys go to the boat, the eye goes along. */
+function sail(dt, f, s, lean) {
+  const b = my.boat,
+    a = b.a;
+  steer(dt, f, clamp(s, -1, 1), lean);
+  P.yaw += turnOf(a);
+  P.x = b.x;
+  P.z = b.z;
+  P.y = b.y;
+  P.vx = b.vx;
+  P.vz = b.vz;
+  P.swim = 0;
+  return Math.hypot(b.vx, b.vz);
+}
+let heading = null;
+/** How far the boat has turned since the last time. */
+function turnOf(a) {
+  const d = heading == null ? 0 : Math.atan2(Math.sin(a - heading), Math.cos(a - heading));
+  heading = a;
+  return d;
+}
+const hop = () => (P.hop = { t: 0, x: eye.x, y: eye.y, z: eye.z });
+export function embark(boat) {
+  hop();
+  setBike(false);
+  P.swim = P.v = P.vx = P.vz = P.vy = 0;
+  P.climb = null;
+  P.air = false;
+  aboard(boat);
+  heading = null;
+  P.yaw = boat.a + Math.PI;
+  P.pitch = -0.08;
+  swimmer(null);
+  toast(...HELP[boat.kind]);
+}
+const HELP = {
+  canoe: [
+    'Canoe',
+    'W paddles in turns, A and D on one side, S backwards. Lean with Q and E, but not too far. F steps out.',
+    8000,
+  ],
+  pedalo: ['Pedal boat', 'W and S pedal, A and D steer. You will not tip it over. F steps out.', 7000],
+  sloop: ['Electric sloop', 'W and S set the throttle, which stays there. A and D turn the wheel. F steps out.', 8000],
+};
+/** Out of the boat: onto the quay when it is near, else into the water. */
+export function disembark() {
+  const b = my.boat;
+  hop();
+  ashore();
+  const to = landing(b.x, b.z, level, floor, hit);
+  if (to) {
+    P.climb = null;
+    land(to[0], to[2]);
+    P.y = to[1];
+  } else overboard(b);
+}
+export function overboard(b) {
+  const s = BOATS[b.kind].wide + 0.45;
+  P.x = b.x + Math.cos(b.a) * s;
+  P.z = b.z - Math.sin(b.a) * s;
+  if (waterAt(P.x, P.z) == null) ((P.x = b.x), (P.z = b.z));
+  P.y = level - 1.2;
+  P.swim = 0.5;
+  P.vx = P.vz = P.vy = 0;
+  U.wet.value = 1;
+}
+/** The canoe went over. */
+export function capsize() {
+  const b = my.boat;
+  hop();
+  ashore();
+  overboard(b);
+  toast('You went over', 'Swim to it and press F to try again.', 5000);
 }
 let last = 0,
   stuck = 0,
@@ -277,9 +381,57 @@ function climbing(dt) {
 export const eye = new THREE.Vector3(),
   eQ = new THREE.Quaternion(),
   eE = new THREE.Euler(0, 0, 0, 'YXZ');
-export function eyePose(sp) {
-  const bob = P.swim ? 0.025 : Math.min(sp, 3) * (P.bike ? 0.004 : 0.012);
-  eye.set(P.x, P.y + (P.bike ? 1.72 : EYES) + Math.sin(P.bob) * bob, P.z);
-  eE.set(P.pitch, P.yaw, P.bike ? P.steer * Math.min(P.v, 6) * 0.018 : P.swim ? Math.sin(P.bob * 0.5) * 0.02 : 0);
+const back = new THREE.Vector3();
+export function eyePose(sp, dt = 0) {
+  const bob = P.swim ? 0.025 : Math.min(sp, 3) * (P.bike ? 0 : 0.012),
+    sn = Math.sin(P.yaw),
+    cs = Math.cos(P.yaw);
+  let roll = P.swim ? Math.sin(P.bob * 0.5) * 0.02 : 0,
+    pitch = P.pitch;
+  if (my.boat && game.mode == 'play') {
+    const b = my.boat,
+      d = P.yaw - b.a - Math.PI;
+    seatOf(eye, dt);
+    roll = -(b.r * Math.cos(d) - b.p * Math.sin(d)) * 0.8;
+    pitch += (b.p * Math.cos(d) + b.r * Math.sin(d)) * 0.8;
+  } else if (P.bike) {
+    const t = own.tilt + own.fall * 1.25,
+      sit = 0.42, // a little behind the shoulders, so the handlebar is in view
+      hum = (own.hum ?? 0) * (Math.sin(U.time.value * 71) + Math.sin(U.time.value * 97 + 1)) * (view.third ? 0 : 1);
+    eye.set(
+      P.x - cs * Math.sin(t) * 1.7 + sn * sit,
+      P.y + (view.third ? 1.74 : 1.66) * Math.cos(t) + own.shake + hum,
+      P.z + sn * Math.sin(t) * 1.7 + cs * sit,
+    );
+    roll = t * (own.fall ? 1 : 0.75);
+    pitch -= own.brake * 0.035;
+  } else eye.set(P.x, P.y + EYES + Math.sin(P.bob) * bob, P.z);
+  eE.set(pitch, P.yaw, roll);
   eQ.setFromEuler(eE);
+  if (P.hop) {
+    // a step or a jump from one place to the other
+    P.hop.t = Math.min(1, P.hop.t + dt / 0.7);
+    const t = P.hop.t,
+      k = t * t * (3 - 2 * t);
+    eye.set(lerp(P.hop.x, eye.x, k), lerp(P.hop.y, eye.y, k) + Math.sin(t * Math.PI) * 0.25, lerp(P.hop.z, eye.z, k));
+    if (t == 1) P.hop = null;
+  }
+  seen.copy(eye);
+  if (view.third && game.mode == 'play') {
+    // behind and above, as far as the walls allow
+    const far = my.boat ? 6 : P.bike ? 4.2 : 3.2;
+    back.set(0, 0, 1).applyEuler(new THREE.Euler(P.pitch - 0.12, P.yaw, 0, 'YXZ'));
+    let d = 0.3;
+    for (; d < far; d += 0.25) {
+      const x = eye.x + back.x * d,
+        z = eye.z + back.z * d,
+        g = floor(x, z, eye.y);
+      if (g.c == 9 || g.c == -1 || eye.y + 0.25 + back.y * d < g.h + 0.35) break;
+    }
+    d = Math.max(0.3, d - 0.35);
+    seen.addScaledVector(back, d);
+    seen.y += 0.25;
+  }
 }
+/** Where the camera stands; the eye itself, unless seen from behind. */
+export const seen = new THREE.Vector3();

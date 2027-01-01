@@ -11,6 +11,7 @@ import { far, loadFar } from './world/far.js';
 import { beyond } from './world/beyond.js';
 import { floor, setRadius, stream, tiles } from './world/tiles.js';
 import { drawFloats, gather, stepFloats } from './water/float.js';
+import { drawBoats, launch, sailing } from './water/boats.js';
 import { updateWater } from './water/index.js';
 import { splash, updateSplash } from './water/splash.js';
 import { U } from './render/uniforms.js';
@@ -67,10 +68,14 @@ export async function takeShot(name) {
   }
   U.time.value = 0;
   // the water: let it settle, and throw something in if the view asks for it
-  const step = h => stepFloats(h, null),
+  const step = h => {
+      stepFloats(h, null);
+      sailing(h);
+    },
     { x, z } = camera.position;
   updateWater(1 / 60, x, z, step);
   gather(x, z);
+  launch(x, z);
   for (let i = 0; i < 60; i++) updateWater(1 / 60, x, z, step);
   if (shot.splash) {
     const [a, , b] = at([...shot.splash, 0]);
@@ -81,6 +86,7 @@ export async function takeShot(name) {
     }
   }
   drawFloats();
+  drawBoats();
   U.under.value = shot.under ? 1 : 0;
   await Promise.all([loadFar(), scans, loadSky(game.tod)]);
   scene.fog.near = far.ready ? 1100 : radius > 2 ? 300 : 110;

@@ -4,73 +4,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { origin } from '../state.js';
 import { scene } from '../render/engine.js';
 import { mats } from '../render/materials/index.js';
-import { box, cyl, tint, tube } from '../props/geometry.js';
+import { box, cyl, tint } from '../props/geometry.js';
+import { canoe, pedalo, sloop } from './craft.js';
+import { BOATS } from './hull.js';
 import { field, level, waterAt, waterHeight } from './index.js';
 
 const hash = (a, b) => {
   const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
-/** An open sloop of 5.4 m: a hull through a few ribs, a deck above the waterline, benches and a helm. */
-function sloop() {
-  const ribs = [
-      // along, half the width, height of the side, depth of the keel
-      [-2.7, 0.66, 0.5, 0.12],
-      [-2.2, 0.86, 0.5, 0.3],
-      [-0.8, 1.02, 0.48, 0.36],
-      [0.8, 0.98, 0.52, 0.36],
-      [1.9, 0.68, 0.62, 0.3],
-      [2.5, 0.3, 0.74, 0.12],
-      [2.72, 0.03, 0.8, -0.1],
-    ],
-    across = [
-      [0, -1],
-      [0.55, -0.82],
-      [0.92, -0.2],
-      [1, 1],
-    ],
-    pos = [],
-    at = ([z, w, h, d], [a, b]) => [a * w, b < 0 ? b * d : h * b, z];
-  for (const side of [1, -1])
-    for (let i = 0; i < ribs.length - 1; i++)
-      for (let j = 0; j < across.length - 1; j++) {
-        const q = [
-            at(ribs[i], across[j]),
-            at(ribs[i + 1], across[j]),
-            at(ribs[i + 1], across[j + 1]),
-            at(ribs[i], across[j + 1]),
-          ],
-          v = q.map(([x, y, z]) => [x * side, y, z]);
-        for (const k of side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) pos.push(...v[k]);
-      }
-  const [w0, h0, d0] = [ribs[0][1], ribs[0][2], ribs[0][3]];
-  pos.push(-w0, h0, -2.7, w0, h0, -2.7, 0, -d0, -2.7);
-  const hull = new THREE.BufferGeometry();
-  hull.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  hull.computeVertexNormals();
-  // the inside: the same shape, a little smaller and turned around
-  const inner = hull.clone().scale(0.94, 1, 0.975),
-    p = inner.attributes.position.array;
-  for (let i = 0; i < p.length; i += 9)
-    for (let k = 0; k < 3; k++) [p[i + 3 + k], p[i + 6 + k]] = [p[i + 6 + k], p[i + 3 + k]];
-  inner.computeVertexNormals();
-  const parts = [tint(hull, 0xf2f0ea), tint(inner, 0xb9b2a2), box(1.76, 0.04, 4.3, 0x8a5a30, 0, 0.13, -0.35)];
-  for (const s of [-1, 1])
-    for (let i = 0; i < ribs.length - 1; i++) {
-      const [z0, a, h] = ribs[i],
-        [z1, b, k] = ribs[i + 1];
-      parts.push(tube([s * a, h, z0], [s * b, k, z1], 0.035, 0x6b3f1d));
-    }
-  parts.push(
-    box(1.5, 0.07, 0.42, 0x7d4d26, 0, 0.42, -2.25),
-    box(1.7, 0.05, 0.3, 0x7d4d26, 0, 0.42, 0.6),
-    box(0.42, 0.55, 0.4, 0xe8e4da, 0.3, 0.42, -0.9),
-    tint(new THREE.TorusGeometry(0.17, 0.018, 6, 18).rotateX(-0.5).translate(0.3, 0.8, -1.12), 0x20242a),
-    cyl(0.09, 0.09, 0.34, 0xd8d8d4, 1.06, 0.2, -1.2),
-    cyl(0.09, 0.09, 0.34, 0xd8d8d4, -1.06, 0.2, 0.9),
-  );
-  return mergeGeometries(parts);
-}
 const duck = mergeGeometries([
   tint(new THREE.SphereGeometry(0.13, 10, 8).scale(0.85, 0.62, 1.45).translate(0, 0.05, 0), 0x8d8478),
   tint(new THREE.ConeGeometry(0.06, 0.16, 6).rotateX(-1.9).translate(0, 0.1, 0.22), 0x3a342e),
@@ -88,10 +30,16 @@ const NB = 9,
     scene.add(m);
     return m;
   },
-  boatMesh = make(sloop(), NB),
   duckMesh = make(duck, ND),
+  meshes = { canoe: make(canoe(), NB), pedalo: make(pedalo(), NB), sloop: make(sloop(), NB) },
   o = new THREE.Object3D(),
   colour = new THREE.Color();
+export const SHAPES = { canoe, pedalo, sloop };
+const TONES = {
+  sloop: [0xffffff, 0x9fb7c9, 0xd8c9a0, 0x8fae98, 0xc98f84],
+  canoe: [0xb0402c, 0x2f6a4a, 0xd9a52c, 0x2f5f8f, 0xd8d4c4],
+  pedalo: [0xffffff, 0xf0d890, 0xa8d0dc, 0xe8b0a0, 0xffffff],
+};
 export const boats = [],
   ducks = [];
 
@@ -132,11 +80,24 @@ function mooring(i, j) {
       X = x + Math.sin(t) * d,
       Z = z + Math.cos(t) * d;
     if (reach(X, Z, a, 3) < 2.8 || reach(X, Z, a + Math.PI, 3) < 2.8) continue;
-    return { x: X, z: Z, a: a + (hash(j, i) > 0.5 ? Math.PI : 0) };
+    const u = hash(i + 0.5, j + 0.2),
+      kind = u < 0.5 ? 'sloop' : u < 0.8 ? 'canoe' : 'pedalo';
+    return { x: X, z: Z, a: a + (hash(j, i) > 0.5 ? Math.PI : 0), kind, tone: TONES[kind][Math.floor(hash(X, 3) * 5)] };
   }
   return null;
 }
-const known = new Map();
+const known = new Map(),
+  gone = new Set(); // moorings whose boat the player took
+export function unmoor(b) {
+  boats.splice(boats.indexOf(b), 1);
+  if (b.key != 'mine') gone.add(b.key);
+}
+/** Ties a boat up where it lies. There is one at a time: the last that was left behind. */
+export function moor(b) {
+  const i = boats.findIndex(q => q.key == 'mine');
+  if (i >= 0) boats.splice(i, 1);
+  boats.push({ ...b, key: 'mine', p: 0, r: 0, vp: 0, vr: 0, home: { x: b.x, z: b.z, a: b.a } });
+}
 /** Looks what floats around (x, z); once in a while is enough. */
 export function gather(x, z) {
   if (level == null) {
@@ -157,12 +118,19 @@ export function gather(x, z) {
   const want = near
     .filter((v, i) => near.slice(0, i).every(w => Math.hypot(v[2].x - w[2].x, v[2].z - w[2].z) > 6.5))
     .slice(0, NB);
-  for (let i = boats.length - 1; i >= 0; i--) if (!want.some(w => w[1] == boats[i].key)) boats.splice(i, 1);
+  for (let i = boats.length - 1; i >= 0; i--)
+    if (
+      !want.some(w => w[1] == boats[i].key) &&
+      !(boats[i].key == 'mine' && Math.hypot(boats[i].x - x, boats[i].z - z) < 150)
+    )
+      boats.splice(i, 1);
   for (const [, key, m] of want)
-    if (!boats.some(b => b.key == key))
+    if (!gone.has(key) && !boats.some(b => b.key == key))
       boats.push({
         key,
         home: m,
+        kind: m.kind,
+        tone: m.tone,
         x: m.x,
         z: m.z,
         a: m.a,
@@ -187,7 +155,8 @@ export function gather(x, z) {
   }
 }
 /** One step of 1/60 s. `who` is the swimmer, or null. */
-export function stepFloats(dt, who) {
+export function stepFloats(dt, who, boat = null) {
+  const scare = who ?? boat;
   for (const b of boats) {
     const sn = Math.sin(b.a),
       cs = Math.cos(b.a),
@@ -217,10 +186,11 @@ export function stepFloats(dt, who) {
         dz = who.z - b.z,
         f = dx * sn + dz * cs,
         s = dx * cs - dz * sn,
-        lf = Math.max(-2.5, Math.min(2.5, f)),
+        L = BOATS[b.kind].half - 0.2,
+        lf = Math.max(-L, Math.min(L, f)),
         ex = f - lf,
         d = Math.hypot(ex, s),
-        gap = 1.25 * (1 - (lf / 3.4) ** 2) + 0.12;
+        gap = (BOATS[b.kind].wide + 0.3) * (1 - (lf / 3.4) ** 2) + 0.12;
       if (d < gap && who.y < level + 0.4) {
         const k = (gap - d) / (d || 1),
           px = (ex * sn + s * cs) * k,
@@ -243,11 +213,11 @@ export function stepFloats(dt, who) {
   }
   for (const d of ducks) {
     d.t += dt;
-    const far = who ? Math.hypot(d.x - who.x, d.z - who.z) : 99;
+    const far = scare ? Math.hypot(d.x - scare.x, d.z - scare.z) : 99;
     let goal = 0.14 + 0.2 * Math.max(0, Math.sin(d.t * 0.31 + d.w));
     if (far < 3.5) {
       goal = 1.5;
-      const away = Math.atan2(d.x - who.x, d.z - who.z) + Math.PI;
+      const away = Math.atan2(d.x - scare.x, d.z - scare.z) + Math.PI;
       d.a += Math.atan2(Math.sin(away - d.a), Math.cos(away - d.a)) * dt * 4;
     } else d.a += Math.sin(d.t * 0.4 + d.w * 3) * dt * 0.5;
     d.v += (goal - d.v) * dt * 1.5;
@@ -277,18 +247,22 @@ export function shove(x, z, k) {
   }
 }
 export function drawFloats() {
-  boats.forEach((b, i) => {
+  for (const M of Object.values(meshes)) M.count = 0;
+  for (const b of boats) {
+    const M = meshes[b.kind],
+      i = M.count++;
     o.position.set(b.x, b.y, b.z);
     o.rotation.set(b.p, b.a, -b.r, 'YXZ');
     o.scale.setScalar(1);
     o.updateMatrix();
-    boatMesh.setMatrixAt(i, o.matrix);
-    const k = Math.floor(hash(b.home.x, 3) * 5);
-    boatMesh.setColorAt(i, colour.setHex([0xffffff, 0x9fb7c9, 0xd8c9a0, 0x8fae98, 0xc98f84][k]));
-  });
-  boatMesh.count = boats.length;
-  boatMesh.instanceMatrix.needsUpdate = true;
-  if (boatMesh.instanceColor) boatMesh.instanceColor.needsUpdate = true;
+    M.setMatrixAt(i, o.matrix);
+    M.setColorAt(i, colour.setHex(b.tone));
+  }
+  for (const M of Object.values(meshes)) {
+    M.visible = M.count > 0;
+    M.instanceMatrix.needsUpdate = true;
+    if (M.instanceColor) M.instanceColor.needsUpdate = true;
+  }
   ducks.forEach((d, i) => {
     o.position.set(d.x, d.y, d.z);
     o.rotation.set(d.vy * 0.3, d.a, 0, 'YXZ');

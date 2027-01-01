@@ -64,3 +64,69 @@ export function plunge(speed) {
   s.start();
   ding(62, 0, Math.min(0.3, speed * 0.03), 0.5);
 }
+
+/** Wood against stone. */
+export function knock(speed, pitch = 1) {
+  if (!ac) return;
+  const v = Math.min(0.35, 0.06 + speed * 0.16);
+  ding(92 * pitch, 0, v, 0.28);
+  ding(171 * pitch, 0.01, v * 0.5, 0.16);
+}
+
+const noise = len => {
+  const b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate),
+    d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+};
+/** A short burst of noise around a pitch. */
+function hiss(f, q, vol, len) {
+  const s = ac.createBufferSource(),
+    b = ac.createBiquadFilter(),
+    g = ac.createGain(),
+    t = ac.currentTime;
+  s.buffer = noise(len);
+  b.type = 'bandpass';
+  b.frequency.value = f;
+  b.Q.value = q;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(1e-4, t + len);
+  s.connect(b).connect(g).connect(ac.destination);
+  s.start();
+}
+let roll = null;
+/** Mudguards, chain case and crate on the stones. A knock, or (`on`) the rumble that goes on while riding. */
+export function rattle(k, on = false) {
+  if (!ac) return;
+  if (!on) {
+    hiss(420, 1.2, Math.min(0.3, 0.1 + k * 0.12), 0.14);
+    ding(1250, 0.01, 0.025 * k, 0.12);
+    return;
+  }
+  if (!roll) {
+    const s = ac.createBufferSource(),
+      f = ac.createBiquadFilter();
+    roll = ac.createGain();
+    roll.gain.value = 0;
+    s.buffer = noise(2);
+    s.loop = true;
+    f.type = 'bandpass';
+    f.frequency.value = 210;
+    f.Q.value = 0.7;
+    s.connect(f).connect(roll).connect(ac.destination);
+    s.start();
+  }
+  roll.gain.setTargetAtTime(Math.min(0.12, k * 7), ac.currentTime, 0.08);
+}
+export const hush = () => roll?.gain.setTargetAtTime(0, ac.currentTime, 0.1);
+let tSqueal = 0;
+export function squeal(v) {
+  if (!ac || ac.currentTime < tSqueal) return;
+  tSqueal = ac.currentTime + 0.5;
+  hiss(1900 + v * 60, 14, 0.07, 0.45);
+}
+export function crash(v) {
+  if (!ac) return;
+  for (let i = 0; i < 5; i++) ding(300 + Math.random() * 900, i * 0.07, 0.05 + v * 0.008, 0.5);
+  hiss(240, 0.6, 0.3, 0.35);
+}

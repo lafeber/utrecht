@@ -468,6 +468,9 @@ void turnY(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.xz=vec2(
 void turnZ(inout vec3 p,inout vec3 n,vec3 o,float a){float c=cos(a),s=sin(a);p-=o;p.xy=vec2(p.x*c-p.y*s,p.x*s+p.y*c);p+=o;n.xy=vec2(n.x*c-n.y*s,n.x*s+n.y*c);}
 void shape(inout vec3 p,inout vec3 n){
   int opt=int(aB.w)/16,limb=int(aB.x);
+  // seen through one's own eyes: no head, no collar
+  if(((int(aO.x)>>14)&1)==1&&(limb==0||opt>0)){p=vec3(0.,1.,0.);return;}
+  if(((int(aO.x)>>15)&1)==1&&(limb==1||(limb==0&&p.y>1.4)||opt==7)){p=vec3(0.,1.,0.);return;}
   if(opt>0&&((int(aO.x)>>opt)&1)==0){p=vec3(0.,1.,0.);return;}
   if(limb==0||limb>=4){float f=aO.w,w=aO.z;p.xz*=mix(1.,w,(1.-smoothstep(1.4,1.52,p.y))*smoothstep(.4,.8,p.y));
     p.x*=1.+f*(-.13*exp(-pow((p.y-1.12)/.09,2.))+.05*exp(-pow((p.y-.9)/.1,2.))-.07*smoothstep(1.25,1.4,p.y)*(1.-smoothstep(1.44,1.52,p.y)));
@@ -537,6 +540,8 @@ function set(fine, n) {
   sets.push(I);
   return I;
 }
+/** Others that want to draw figures: called each time, before the picture is finished. */
+export const crew = [];
 const near = set(true, 48),
   far = set(false, 130),
   o = new THREE.Object3D();

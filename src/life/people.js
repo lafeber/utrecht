@@ -9,7 +9,7 @@ import { thingsNear } from '../props/scatter.js';
 import { bicycle, cargoBike } from '../props/bicycle.js';
 import { cls, floor } from '../world/tiles.js';
 import { dog } from './animals.js';
-import { clearFigures, drawFigure, figures, finishFigures, someone } from './figure.js';
+import { clearFigures, crew, drawFigure, figures, finishFigures, someone } from './figure.js';
 import { herd } from './moving.js';
 import { gasp, phone, pose, ride, sit, stand, walk } from './pose.js';
 import { traffic } from './traffic.js';
@@ -283,6 +283,7 @@ export function people(dt, P) {
     draw(q, now);
   }
   if (empty < 0) empty = 2;
+  for (const f of crew) f(dt);
   finishFigures();
   for (const h of [bikesNear, bikesFar, cargo, dogs]) h.finish();
 }

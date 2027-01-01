@@ -2,8 +2,8 @@ import { $ } from '../dom.js';
 import { game } from '../state.js';
 import { setTime } from '../render/sky.js';
 import { geocode, PLACES } from '../places.js';
-import { begin, goTo, P, setBike } from '../player/player.js';
-import { keys } from '../player/input.js';
+import { begin, goTo } from '../player/player.js';
+import { bike, keys } from '../player/input.js';
 import { dist, fmt } from './distance.js';
 import { toast } from './toast.js';
 export function panel(on) {
@@ -58,7 +58,7 @@ $('find').onsubmit = async e => {
 $('bPlaces').onclick = () => panel(true);
 $('bClose').onclick = () => panel(false);
 $('bBike').onclick = () => {
-  if (!P.swim) setBike(!P.bike);
+  bike();
   $('c').focus();
 };
 $('bTime').onclick = () => {

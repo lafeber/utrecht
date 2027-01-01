@@ -118,6 +118,17 @@ function blocked(x, z, a, P, self) {
   if (game.mode == 'play' && !P.swim && test(P.x, P.z, 2, 15, 1.9)) return true;
   return traffic.some(t => t.key != self.key && Math.cos(t.a - a) > 0.3 && test(t.x, t.z, 4, 19, 1.5));
 }
+/** The tram line next to a spot: metres to the left of its middle and its direction; null further than 1.2 m. */
+export function railNear(x, z) {
+  const X = x + origin.x,
+    Y = origin.y - z;
+  for (const l of lines) {
+    if (l.type != 0 || X < l.box[0] - 2 || X > l.box[2] + 2 || Y < l.box[1] - 2 || Y > l.box[3] + 2) continue;
+    const r = l.near(X, Y, 1.2);
+    if (r) return r;
+  }
+  return null;
+}
 /** Keeps the player out of a vehicle: pushes sideways, and returns whether it touched. */
 export function bump(P) {
   let hit = false;

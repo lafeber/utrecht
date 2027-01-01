@@ -32,6 +32,20 @@ export function measure(l, from) {
         uy = (b[1] - a[1]) / n;
       return [a[0] + ux * t * n, a[1] + uy * t * n, ux, uy];
     },
+    /** The piece of line within `reach` metres of a point. */
+    near = (x, y, reach) => {
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay] = pts[i - 1],
+          n = sum[i] - sum[i - 1];
+        if (n < 0.01 || Math.hypot(x - ax, y - ay) > n + reach) continue;
+        const ux = (pts[i][0] - ax) / n,
+          uy = (pts[i][1] - ay) / n,
+          f = (x - ax) * ux + (y - ay) * uy,
+          d = (y - ay) * ux - (x - ax) * uy;
+        if (f > -0.5 && f < n + 0.5 && Math.abs(d) < reach) return { d, ux, uy };
+      }
+      return null;
+    },
     stops = [];
   for (let i = 0; i < l.stops.length; i += 2) {
     // the nearest place on the line, no further back than the last stop
@@ -48,7 +62,7 @@ export function measure(l, from) {
   }
   let t = 0;
   const times = l.at.map(v => (t += v) * 60);
-  return { id: id++, name: l.name, to: l.to, type: l.type, box, length, at, stops, times };
+  return { id: id++, name: l.name, to: l.to, type: l.type, box, length, at, near, stops, times };
 }
 /** How long a ride takes up to d metres: driving, and waiting at each stop before it. */
 const duration = (l, speed, dwell) => l.length / speed + l.stops.length * dwell;
