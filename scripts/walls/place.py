@@ -15,7 +15,7 @@ from common import EYE, PANE, SKY, WALL, directions
 from numba import njit, prange
 from scipy.spatial import cKDTree
 
-REACH, TURN = 9, 8  # how far a photo may be off: metres, degrees
+REACH, TURN = 12, 12  # how far a photo may be off: metres, degrees
 DATA = {"i8": "i1", "u8": "u1", "i16": "<i2", "u16": "<u2", "u32": "<u4", "f32": "<f4"}
 
 
@@ -157,15 +157,17 @@ def main():
             weight = np.exp(-dist / 25)
             total = np.tensordot(weight, S[friends], 1) / weight.sum() + dull
             a, b, c = np.unravel_index(np.argmin(total), total.shape)
+            # other spots that fit about as well
+            I, J, _ = np.nonzero(total < total[a, b, c] + 0.015)
             v = views[pic]
-            # how wrong it still is, and how wrong it was where the phone thought it was
+            # how wrong it still is, how wrong it was where the phone thought it was, and how sure that is in metres
             places[pic] = [
                 round(v[1] + float(g[a]), 1),
                 round(v[2] + float(g[b]), 1),
                 int(t[c]),
                 round(float(S[k][a, b, c]), 3),
                 round(float(S[k][REACH, REACH, TURN]), 3),
-                len(friends),
+                round(float(np.hypot(g[I] - g[a], g[J] - g[b]).mean()), 1),
             ]
             moved.append((g[a], g[b], t[c]))
         if count % 50 == 0:

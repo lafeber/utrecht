@@ -60,7 +60,7 @@ def main():
     there = []
     for v in views["list"]:
         p = places.get(v[0])
-        if p and p[3] < 0.35:
+        if p and p[3] < 0.2:
             there.append([v[0], p[0], p[1], ((v[3] or 0) + p[2]) % 360, *v[4:]])
     by = defaultdict(list)
     for i, take in choose(fronts, there):
@@ -83,7 +83,7 @@ def main():
                 continue
             data = cv2.imencode(".webp", np.where(wall[..., None], flat, 0), [cv2.IMWRITE_WEBP_QUALITY, 75])[1].tobytes()
             far = math.hypot(v[1] - f[1], v[2] - f[2])
-            res.append(([i, pic, v[8], round(far, 1), round(level(flat, ok), 2), v[5], places[pic][3]], data))
+            res.append(([i, pic, v[8], round(far, 1), round(level(flat, ok), 2), v[5], *places[pic][3:]], data))
         return res
 
     with ThreadPoolExecutor(16) as pool, tarfile.open(f"{out}/walls.tar", "w") as box:
