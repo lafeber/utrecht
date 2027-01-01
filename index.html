@@ -13,58 +13,106 @@
     <canvas id="c" tabindex="0" aria-label="3D view of Utrecht"></canvas>
     <div id="fade"></div>
     <div id="hud" hidden>
-      <div id="sign">Utrecht</div>
-      <div id="goal"><i></i><span></span></div>
-      <div id="task">
-        <button id="bPlaces">Places</button><button id="bBike">Take the bike</button><button id="bTime">Evening</button>
+      <div id="where">
+        <div id="sign">Utrecht</div>
+        <div id="goal"><i></i><span></span></div>
       </div>
+      <button id="bMenu" aria-label="Menu">≡</button>
       <div id="speed"></div>
       <button id="climb" hidden></button>
-      <canvas id="map" width="352" height="352"></canvas>
+      <canvas id="map" width="264" height="264"></canvas>
       <div id="stick" hidden><i></i></div>
-      <button id="bJump" hidden>Jump</button>
+      <button id="bJump" class="round" hidden>↥</button>
+      <button id="bBike" class="round" hidden>⚲</button>
       <div id="toast" role="status"></div>
     </div>
+    <pre id="meter" hidden></pre>
+    <section id="pause" hidden aria-label="Menu">
+      <nav>
+        <h2 data-t>Menu</h2>
+        <button id="bGo" class="red" data-t>Go on</button>
+        <button id="bMap" data-t>Map</button>
+        <button id="bPlaces" data-t>Places and addresses</button>
+        <button id="bPhoto" data-t>Photo mode</button>
+        <button id="bFetch" data-t>Bring my bike here</button>
+        <button class="credits" data-t>Credits</button>
+        <p id="finds"></p>
+      </nav>
+      <form id="settings"></form>
+      <div>
+        <h3 data-t>Keys</h3>
+        <dl id="keys"></dl>
+      </div>
+    </section>
+    <section id="bigmap" hidden>
+      <canvas></canvas>
+      <header>
+        <b data-t>Click where you want to go</b><span data-t>Move the map by dragging, zoom with the wheel.</span
+        ><button id="bMapClose" data-t>Close</button>
+      </header>
+    </section>
+    <section id="photo" hidden>
+      <p data-t>
+        Drag or mouse to look, WASD to fly, Space up, C down, wheel to zoom. Click on something to make it sharp.
+      </p>
+      <label
+        ><span data-t>Focal</span><input id="fLens" type="range" min="12" max="200" value="28" /><output></output
+      ></label>
+      <label
+        ><span data-t>Lens opening</span
+        ><input id="fStop" type="range" min="0" max="10" step="0.1" value="0" /><output></output
+      ></label>
+      <label
+        ><span data-t>Sharp at</span><input id="fFocus" type="range" min="0" max="100" value="40" /><output></output
+      ></label>
+      <label
+        ><span data-t>Time of day</span><input id="fTime" type="range" min="0" max="24" step="0.05" /><output></output
+      ></label>
+      <button id="bSnap" class="red" data-t>Save the photo</button
+      ><button id="bPhotoClose" data-t>Back to the street</button>
+    </section>
     <dialog id="credits" aria-labelledby="creditsTitle">
       <header>
-        <h2 id="creditsTitle">Credits</h2>
-        <button id="bCreditsClose">Close</button>
+        <h2 id="creditsTitle" data-t>Credits</h2>
+        <button id="bCreditsClose" data-t>Close</button>
       </header>
       <div id="creditsBody"></div>
     </dialog>
     <aside id="panel" hidden>
       <header>
-        <h2>Places</h2>
-        <button id="bClose">Close</button>
+        <h2 data-t>Places</h2>
+        <button id="bClose" data-t>Close</button>
       </header>
       <form id="find">
         <input id="q" autocomplete="off" placeholder="Any address, e.g. Twijnstraat 10" aria-label="Address" /><button
           class="red"
+          data-t
         >
           Go
         </button>
       </form>
       <p id="msg"></p>
       <ul id="list"></ul>
-      <button class="credits">Credits</button>
+      <button class="credits" data-t>Credits</button>
     </aside>
     <div id="err" hidden role="alert"></div>
     <section id="start">
       <div>
-        <h1>Utrecht on foot</h1>
-        <p>
-          Real streets, canals, roofs, trees and lamp posts. Find the twelve places, or type an address and go look at
-          your own front door.
+        <h1>Utrecht</h1>
+        <p data-t>
+          Real streets, canals, roofs, trees and lamp posts. Walk, cycle, sail or swim, and go look at your own front
+          door.
         </p>
       </div>
-      <div class="go"><button id="bWalk">Walk</button><button id="bRide">Cycle</button></div>
+      <fieldset id="spots">
+        <legend data-t>Start at</legend>
+      </fieldset>
+      <div class="go"><button id="bWalk" data-t>Walk</button><button id="bRide" data-t>Cycle</button></div>
       <small
-        ><span id="load">Loading the city…</span> &nbsp;WASD or arrows to move, mouse to look, Shift to run, Space to
-        jump, B for the bike, F to step into a boat, V to see yourself, T for the time of day, P for places, Esc to free
-        the mouse. You can jump into the canals: Space to come up, C to dive, swim to the quay to climb out. Windows,
-        doors, people and parked bikes are invented.<br />
-        Data: 3DBAG by tudelft3d and 3DGI (CC BY 4.0), BGT and address search by Kadaster via PDOK.
-        <button class="credits link">All credits</button></small
+        ><span id="load" data-t>Loading the city…</span>
+        <span data-t>Windows, doors, people and parked bikes are invented.</span> Data: 3DBAG by tudelft3d and 3DGI (CC
+        BY 4.0), BGT via PDOK. <button class="credits link" data-t>All credits</button>
+        <button id="bLang" class="link">Nederlands</button></small
       >
     </section>
     <script type="module" src="/src/main.js"></script>

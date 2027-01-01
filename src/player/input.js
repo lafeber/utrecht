@@ -1,7 +1,12 @@
 import { $, touch } from '../dom.js';
 import { clamp } from '../math.js';
 import { game } from '../state.js';
-import { setTime } from '../render/sky.js';
+import { bigMap } from '../ui/bigmap.js';
+import { menu, mute, open } from '../ui/menu.js';
+import { toggleMeter } from '../ui/meter.js';
+import { photo, photoMode, turnPhoto } from '../ui/photo.js';
+import { settings } from '../settings.js';
+import { nextHour } from '../ui/clock.js';
 import { bell } from '../audio.js';
 import { panel } from '../ui/panel.js';
 import { U } from '../render/uniforms.js';
@@ -9,7 +14,7 @@ import { my } from '../water/boats.js';
 import { act, offer } from './actions.js';
 import { fetchBike, fishing, park } from './bike.js';
 import { boarding } from '../water/boats.js';
-import { disembark, embark, jump, P, setBike, view } from './player.js';
+import { disembark, embark, jump, offIce, P, setBike, view } from './player.js';
 import './tower.js';
 
 /** On or off the bike. */
@@ -22,7 +27,8 @@ export function bike() {
 }
 offer(() => my.boat && { text: 'step out', run: disembark });
 offer(() => (P.bike ? null : fishing(P)));
-offer(() => (P.bike || P.climb ? null : boarding(P, embark)));
+offer(offIce);
+offer(() => (P.bike || P.climb || U.ice.value ? null : boarding(P, embark)));
 export const keys = new Set(),
   joy = { x: 0, y: 0, up: 0 };
 addEventListener('keydown', e => {
@@ -30,25 +36,49 @@ addEventListener('keydown', e => {
     if (e.code == 'Escape') panel(false);
     return;
   }
-  if (game.mode == 'title') return;
+  if (game.mode == 'land') game.hurry = true;
+  if (game.mode != 'play') return;
   keys.add(e.code);
   if (/Arrow|Space/.test(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (e.code == 'KeyB') bike();
   if (e.code == 'KeyF' || (e.code == 'KeyE' && !my.boat)) act();
   if (e.code == 'KeyV') view.third = !view.third;
-  if (e.code == 'KeyT') setTime((game.tod + 1) % 3);
+  if (e.code == 'KeyT') nextHour();
   if (e.code == 'KeyP') {
     document.exitPointerLock?.();
     panel(true);
   }
-  if (e.code == 'Escape') panel(false);
-  if (e.code == 'Space') P.bike ? bell() : jump();
+  if (e.code == 'KeyM') bigMap($('bigmap').hidden);
+  if (e.code == 'KeyN') mute();
+  if (e.code == 'KeyO') photoMode(!photo.on);
+  if (e.code == 'F3') {
+    e.preventDefault();
+    toggleMeter();
+  }
+  if (e.code == 'Escape') {
+    if (photo.on) photoMode(false);
+    else if (!$('bigmap').hidden) bigMap(false);
+    else if (!$('panel').hidden) panel(false);
+    else menu($('pause').hidden);
+  }
+  if (e.code == 'Space' && !open()) P.bike ? bell() : jump();
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-const look = (dx, dy, k = 0.0022) => {
-  if (game.mode != 'play') return;
+addEventListener('pointerdown', () => game.mode == 'land' && game.landT > 0.05 && (game.hurry = true));
+// Esc frees the mouse, and that is when one wants the menu
+let locked = false;
+document.addEventListener('pointerlockchange', () => {
+  const now = !!document.pointerLockElement;
+  if (locked && !now && game.mode == 'play' && !open()) menu(true);
+  locked = now;
+});
+export const look = (dx, dy, k = 0.0022) => {
+  if (photo.on) return turnPhoto(dx, dy);
+  if (game.mode != 'play' || open()) return;
+  k *= settings.mouse;
+  if (settings.flip) dy = -dy;
   P.yaw -= dx * k;
   P.pitch = clamp(P.pitch - dy * k, -1.35, 1.35);
 };
@@ -57,9 +87,10 @@ const cv = $('c');
 cv.addEventListener('pointerdown', e => {
   if (game.mode != 'play') return;
   if (e.pointerType == 'mouse') {
-    try {
-      cv.requestPointerLock?.()?.catch?.(() => {});
-    } catch {}
+    if (!photo.on)
+      try {
+        cv.requestPointerLock?.()?.catch?.(() => {});
+      } catch {}
   }
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
 });
@@ -75,8 +106,10 @@ addEventListener('pointerup', e => {
   if (drag?.id == e.pointerId) drag = null;
 });
 if (touch) {
-  const j = $('bJump');
-  j.hidden = false;
+  const j = $('bJump'),
+    b = $('bBike');
+  j.hidden = b.hidden = false;
+  b.onclick = bike;
   j.onpointerdown = () => {
     joy.up = 1;
     P.bike ? bell() : jump();

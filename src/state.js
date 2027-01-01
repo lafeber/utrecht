@@ -4,7 +4,7 @@ export const game = {
   landT: 0,
   pendingSpot: false, // waits until the tile under the player has loaded
   lookAt: null,
-  tod: 0,
+  dark: 0,
   seconds: 15 * 3600, // the time of day
 };
 /** What people look up from: a bell, a splash. Times as in U.time. */

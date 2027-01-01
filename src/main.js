@@ -6,12 +6,23 @@ import './style.css';
 import { $ } from './dom.js';
 import { lerp } from './math.js';
 import { focus, game, toRD } from './state.js';
-import { camera, renderer, scene, size } from './render/engine.js';
+import { camera, renderer, scene } from './render/engine.js';
 import { U } from './render/uniforms.js';
-import { setTime, sky } from './render/sky.js';
+import { flow, runTo, setClock, sky, updateSky } from './render/sky.js';
+import { now as weather, setWeather } from './render/weather.js';
+import { updateFall } from './render/fall.js';
+import { updateLamps } from './render/lamps.js';
 import { aimSun } from './render/sun.js';
 import { loadScans } from './render/scans.js';
-import { draw, simplify } from './render/post.js';
+import { draw } from './render/post.js';
+import { level, watch } from './render/quality.js';
+import { choices, circle, glide, LENGTH, STARTS, takeOff } from './flight.js';
+import { updateFinds } from './props/finds.js';
+import { count } from './ui/meter.js';
+import { open, recall } from './ui/menu.js';
+import { fly, photo } from './ui/photo.js';
+import { readPad } from './player/pad.js';
+import './ui/bigmap.js';
 import { beyond } from './world/beyond.js';
 import { far, loadFar, updateFar } from './world/far.js';
 import { T } from './config.js';
@@ -22,13 +33,13 @@ import { updateTrees } from './props/trees.js';
 import { people } from './life/people.js';
 import { moveBirds } from './life/birds.js';
 import { bump, moveTraffic } from './life/traffic.js';
-import { carillon } from './audio.js';
+import { listen } from './world/sound.js';
 import { PLACES } from './places.js';
 import { lookAround } from './player/actions.js';
 import './player/body.js';
 import { capsize, seen } from './player/player.js';
 import { drawBoats, launch, my, sailing, swimmer } from './water/boats.js';
-import { begin, eye, eyePose, eQ, embark, from, fromQ, goTo, land, move, P, view } from './player/player.js';
+import { begin, eyePose, eQ, embark, goTo, land, move, P, view } from './player/player.js';
 import { drawFloats, gather, stepFloats } from './water/float.js';
 import { updateWater, waterHeight } from './water/index.js';
 import { updateSpecks, updateSplash } from './water/splash.js';
@@ -41,8 +52,6 @@ import './ui/credits.js';
 let prev = performance.now(),
   tS = 0,
   tH = 0,
-  slow = 0,
-  frames = 0,
   drawn = 0;
 let tF = 0;
 /** The haze hides where the city ends: far off once the light version is there, else just past the loaded tiles. */
@@ -55,12 +64,27 @@ function frame(now) {
   const raw = (now - prev) / 1000,
     dt = Math.min(raw, 0.05);
   prev = now;
-  advance(now, dt, raw);
+  readPad(dt);
+  advance(now, dt);
   draw(drawn++ ? dt : Infinity);
+  count(raw * 1000);
+  if (game.mode == 'play' && !photo.on) watch(raw * 1000, dt);
+}
+/** Photo mode: nothing moves but the camera and the light. */
+function still(dt) {
+  people(0, P);
+  updateTrees();
+  updateScatter();
+  updateLitter();
+  updateSky(dt, true);
+  updateLamps(dt);
+  updateFall(camera.position, false, weather.snow * (weather.cloud > 0.4 ? 1 : 0));
+  sky.position.copy(camera.position);
+  aimSun(level.far);
 }
 /** Everything that happens in dt seconds, except drawing it. */
-function advance(now, dt, raw = dt) {
-  U.time.value += dt;
+function advance(now, dt) {
+  if (!photo.on) U.time.value += dt;
   let sp = 0;
   if ((tS -= dt) < 0) {
     tS = 0.25;
@@ -81,22 +105,25 @@ function advance(now, dt, raw = dt) {
     game.pendingSpot = false;
   }
   if (game.mode != 'play' && !game.pendingSpot) P.y = floor(P.x, P.z).h;
-  if (game.mode == 'title') {
-    const a = now * 0.00005 + 2.4;
-    const wide = far.ready ? 1.5 : 1;
-    camera.position.set(Math.cos(a) * 250 * wide, 125 * wide, Math.sin(a) * 250 * wide);
-    camera.lookAt(0, innerHeight > 560 ? -14 : 10, 0);
+  if (photo.on) {
+    fly(dt);
+    focus.x = camera.position.x;
+    focus.z = camera.position.z;
+    haze(110, radius * T + 90);
+  } else if (game.mode == 'title') {
+    circle(now, far.ready);
+    eyePose(0);
     haze(260, 640);
-  } else {
-    if (game.mode == 'play' && !game.pendingSpot && $('panel').hidden) sp = move(dt);
+    [focus.x, focus.z] = [P.x, P.z];
+  } else if (game.mode != 'ride') {
+    if (game.mode == 'play' && !game.pendingSpot && !open()) sp = move(dt);
     eyePose(sp, dt);
     if (game.mode == 'land') {
-      game.landT = Math.min(1, game.landT + dt / 2.6);
-      const s = game.landT * game.landT * (3 - 2 * game.landT);
-      camera.position.lerpVectors(from, eye, s);
-      camera.position.y = lerp(from.y, eye.y, 1 - (1 - s) ** 1.5);
-      camera.quaternion.slerpQuaternions(fromQ, eQ, s);
-      haze(lerp(260, 110, s), lerp(640, radius * T + 90, s));
+      if (!game.landT) takeOff();
+      // a key or a click: straight to the street
+      game.landT = Math.min(1, game.landT + (dt / LENGTH) * (game.hurry ? 7 : 1));
+      glide(game.landT);
+      haze(lerp(260, 110, game.landT), lerp(640, radius * T + 90, game.landT));
       if (game.landT == 1) {
         game.mode = 'play';
         $('hud').hidden = false;
@@ -109,7 +136,6 @@ function advance(now, dt, raw = dt) {
     focus.x = P.x;
     focus.z = P.z;
     if (game.mode == 'play') {
-      carillon(dt);
       if ((tH -= dt) < 0) {
         tH = 0.1;
         hud(sp);
@@ -117,18 +143,8 @@ function advance(now, dt, raw = dt) {
         lookAround();
       }
     }
-    // slow machine: first fewer pixels, then no ambient occlusion and bloom, then fewer pixels again
-    if (game.mode == 'play' && ++frames > 60 && raw < 0.5) {
-      slow = lerp(slow, raw, 0.03);
-      if (slow > 0.034 && (renderer.getPixelRatio() > 1 || !simplify()) && renderer.getPixelRatio() > 0.75) {
-        renderer.setPixelRatio(renderer.getPixelRatio() * 0.82);
-        size();
-        slow = 0.016;
-        frames = -60;
-      }
-    }
   }
-  game.seconds += dt;
+  if (photo.on) return still(dt);
   moveTraffic(dt, P);
   if (game.mode == 'play' && !P.swim && bump(P)) P.v *= 0.9;
   people(dt, P);
@@ -146,26 +162,55 @@ function advance(now, dt, raw = dt) {
     launch(focus.x, focus.z);
     swimmer(P.swim ? P : null);
   }
+  listen(dt, P);
   updateSplash(dt);
   drawFloats();
   drawBoats();
   U.under.value =
     game.mode == 'play' && P.swim && camera.position.y < waterHeight(camera.position.x, camera.position.z) ? 1 : 0;
+  const roof = floor(camera.position.x, camera.position.z),
+    dry = U.under.value > 0 || (roof.c != 9 && roof.h > camera.position.y + 0.3);
+  updateFall(camera.position, dry, weather.snow * (weather.cloud > 0.4 ? 1 : 0));
+  updateLamps(dt);
+  if (!dry && game.mode == 'play') U.wet.value = Math.max(U.wet.value, 0.34 * weather.rain);
   U.wet.value = U.under.value ? 0 : Math.max(0, U.wet.value - dt * (P.swim ? 0.12 : 0.25));
   updateSpecks(camera.position);
-  aimSun(game.mode == 'title' ? 800 : 300);
+  updateSky(dt);
+  aimSun(game.mode == 'title' || (game.mode == 'land' && game.landT < 0.7) ? 800 : level.far);
+  updateFinds(dt, P);
   beyond.position.set(focus.x, -7, focus.z);
   sky.position.copy(camera.position);
 }
-setTime(0);
+if (!shotName) recall();
 if (shotName) {
   const { takeShot } = await import('./shots.js');
   await takeShot(shotName).catch(e => (document.body.dataset.shot = `failed: ${e.message}`));
 } else {
+  const ride = new URLSearchParams(location.search).get('ride');
+  choices(s => {
+    goTo(s.x, s.y);
+    game.lookAt = { x: s.at[0], y: s.at[1] };
+  });
   stream();
-  loadFar();
-  loadScans().catch(e => console.warn('No scans, plain colours instead.', e));
-  requestAnimationFrame(frame);
+  const ahead = loadFar();
+  const scans = loadScans().catch(e => console.warn('No scans, plain colours instead.', e));
+  if (ride != null) {
+    $('start').hidden = true;
+    await Promise.all([ahead, scans]);
+    const { measure } = await import('./ride.js');
+    const result = await measure(
+      +ride,
+      (now, dt) => advance(now, dt),
+      () => (draw(1 / 60), count(0)),
+    );
+    $('meter').hidden = false;
+    $('meter').textContent = JSON.stringify(result, null, 1);
+    document.body.dataset.ride = JSON.stringify(result);
+  } else {
+    goTo(STARTS[0].x, STARTS[0].y);
+    game.lookAt = { x: STARTS[0].at[0], y: STARTS[0].at[1] };
+    requestAnimationFrame(frame);
+  }
 }
 // for the console and the tests
 window.__game = {
@@ -174,7 +219,10 @@ window.__game = {
   tiles,
   cls,
   floor,
-  setTime,
+  setClock,
+  runTo,
+  setWeather,
+  flow,
   goTo,
   PLACES,
   renderer,
@@ -191,5 +239,5 @@ window.__game = {
 };
 /** Lets time pass without drawing; the tests use it. */
 window.__game.run = s => {
-  for (let t = 0; t < s; t += 1 / 30) advance(performance.now(), 1 / 30, 1);
+  for (let t = 0; t < s; t += 1 / 30) advance(performance.now(), 1 / 30);
 };

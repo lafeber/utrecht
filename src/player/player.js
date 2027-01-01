@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { $ } from '../dom.js';
 import { clamp, lerp } from '../math.js';
 import { focus, game, happened, origin } from '../state.js';
-import { camera } from '../render/engine.js';
 import { floor, free, hit, ladders, out, place, stream, tiles } from '../world/tiles.js';
 import { resetPeople } from '../life/people.js';
 import { audio } from '../audio.js';
@@ -17,6 +16,7 @@ import { aboard, ashore, my, seatOf, steer, swimmer } from '../water/boats.js';
 import { BOATS } from '../water/hull.js';
 import { own, park, rideOn } from './bike.js';
 import { toast } from '../ui/toast.js';
+import { settings } from '../settings.js';
 import { joy, keys } from './input.js';
 export const P = {
   x: 15,
@@ -38,14 +38,11 @@ export const P = {
 };
 /** Seen from behind, or through one's own eyes. */
 export const view = { third: false };
-export const from = new THREE.Vector3(),
-  fromQ = new THREE.Quaternion();
 export function setBike(b) {
   P.bike = b;
   P.v = 0;
   P.steer = 0;
   own.fall = 0;
-  $('bBike').textContent = b ? 'Walk' : 'Take the bike';
 }
 export function goTo(x, y) {
   if (Math.hypot(x - origin.x, y - origin.y) > 4000) {
@@ -64,8 +61,6 @@ export function goTo(x, y) {
 }
 export function begin(bike) {
   $('start').classList.add('off');
-  from.copy(camera.position);
-  fromQ.copy(camera.quaternion);
   game.landT = 0;
   game.mode = 'land';
   setBike(bike);
@@ -94,6 +89,13 @@ export function move(dt) {
   const run = k('ShiftLeft', 'ShiftRight'),
     sn = Math.sin(P.yaw),
     cs = Math.cos(P.yaw);
+  if (U.ice.value && (my.boat || P.swim) && !P.climb) {
+    // it froze over while we were in it
+    if (my.boat) disembark();
+    P.swim = 0;
+    P.y = Math.max(P.y, level);
+  }
+  if (P.climb && !P.swim) return climbing(dt);
   if (my.boat) return sail(dt, f, s - turn, k('KeyE') - k('KeyQ'));
   if (P.swim) {
     P.yaw += turn * dt * 1.9;
@@ -129,8 +131,12 @@ export function move(dt) {
       sp = run ? 6.5 : 3;
     f *= sp / l;
     s *= sp / l;
-    P.vx = lerp(P.vx, -sn * f + cs * s, Math.min(1, dt * 10));
-    P.vz = lerp(P.vz, -cs * f - sn * s, Math.min(1, dt * 10));
+    // on the ice one glides, and goes faster than on foot
+    const ice = U.ice.value > 0.5 && floor(P.x, P.z, P.y).c == 1,
+      grip = Math.min(1, dt * (ice ? (f || s ? 0.9 : 0.25) : 10)),
+      far = ice ? 2.1 : 1;
+    P.vx = lerp(P.vx, (-sn * f + cs * s) * far, grip);
+    P.vz = lerp(P.vz, (-cs * f - sn * s) * far, grip);
   }
   // someone in the air or in the water may go where there is water; on a bike the quay is not a wall either
   const over = P.air ? (x, z) => near(x, z) : null,
@@ -162,7 +168,7 @@ export function move(dt) {
     P.v *= 0.3;
   }
   const { c, h } = floor(P.x, P.z, P.y);
-  if (c == 1) {
+  if (c == 1 && !U.ice.value) {
     // over the edge: down, until the water takes over
     P.vy -= 9.8 * dt;
     P.y += P.vy * dt;
@@ -280,6 +286,12 @@ export function capsize() {
   overboard(b);
   toast('You went over', 'Swim to it and press F to try again.', 5000);
 }
+/** Off the ice. */
+export function offIce() {
+  if (!U.ice.value || P.swim || floor(P.x, P.z, P.y).c != 1) return null;
+  const to = landing(P.x, P.z, level, floor, hit);
+  return to && { text: 'climb onto the quay', run: () => climb([to[0], to[1], to[2]]) };
+}
 let last = 0,
   stuck = 0,
   rest = 0;
@@ -383,7 +395,8 @@ export const eye = new THREE.Vector3(),
   eE = new THREE.Euler(0, 0, 0, 'YXZ');
 const back = new THREE.Vector3();
 export function eyePose(sp, dt = 0) {
-  const bob = P.swim ? 0.025 : Math.min(sp, 3) * (P.bike ? 0 : 0.012),
+  const calm = settings.calm ? 0 : 1,
+    bob = !calm ? 0 : P.swim ? 0.025 : Math.min(sp, 3) * (P.bike ? 0 : 0.012),
     sn = Math.sin(P.yaw),
     cs = Math.cos(P.yaw);
   let roll = P.swim ? Math.sin(P.bob * 0.5) * 0.02 : 0,
@@ -397,13 +410,13 @@ export function eyePose(sp, dt = 0) {
   } else if (P.bike) {
     const t = own.tilt + own.fall * 1.25,
       sit = 0.42, // a little behind the shoulders, so the handlebar is in view
-      hum = (own.hum ?? 0) * (Math.sin(U.time.value * 71) + Math.sin(U.time.value * 97 + 1)) * (view.third ? 0 : 1);
+      hum = (own.hum ?? 0) * (Math.sin(U.time.value * 71) + Math.sin(U.time.value * 97 + 1)) * (view.third ? 0 : calm);
     eye.set(
       P.x - cs * Math.sin(t) * 1.7 + sn * sit,
       P.y + (view.third ? 1.74 : 1.66) * Math.cos(t) + own.shake + hum,
       P.z + sn * Math.sin(t) * 1.7 + cs * sit,
     );
-    roll = t * (own.fall ? 1 : 0.75);
+    roll = t * (own.fall ? 1 : 0.75) * (calm || 0.15);
     pitch -= own.brake * 0.035;
   } else eye.set(P.x, P.y + EYES + Math.sin(P.bob) * bob, P.z);
   eE.set(pitch, P.yaw, roll);

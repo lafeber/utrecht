@@ -19,6 +19,16 @@ export const ground = patch(
     else if(k==12.){C=vec3(.4,.39,.365)*mix(vec3(1.),scan(14,p,.6),.6)*(.8+.3*fbm(p*2.));gBump=.5;}
     else if(k==9.){C=vec3(.38,.37,.35)*mix(vec3(1.),scan(14,p,.6),.6)*(.72+.28*step(.12,fract((p.x+p.y)*1.6)));}
     else{C=vec3(.52,.44,.31)*scanLoose(14,p,.8);}
-    C*=.82+.32*big+.06*mid;`,
-  { scans: true },
+    C*=.82+.32*big+.06*mid;
+    if(uDamp>.01){
+      // wet stone is darker and shines; water stays in the low spots, where drops draw rings
+      float hard=(k==4.||k==5.||k==11.)?.25:1.,low=fbm(p*.55+3.)*.7+fbm(p*2.1)*.3,pool=hard*smoothstep(.66-.17*uDamp,.72-.17*uDamp,low)*step(.3,uDamp);
+      C*=mix(1.,.5,uDamp*hard);gR=mix(gR,gR*.42,uDamp*hard);gBump*=1.-.45*uDamp*hard;
+      if(pool>.01){C*=mix(1.,.42,pool);gR=mix(gR,.035,pool);gBump*=1.-pool;gS*=1.-pool;
+        if(uRain>.02&&px<.05)for(int i=0;i<3;i++){vec2 q=p*3.1+float(i)*17.3,c=floor(q),f=fract(q)-.5;float a=h21(c+float(i)),t=fract(uTime*1.3+a*9.);f-=(vec2(h21(c+3.),h21(c+5.))-.5)*.5;
+          float d=length(f),w=exp(-pow((d-t*.42)*26.,2.))*(1.-t)*step(a,uRain);gS+=f/max(d,.01)*w*.55*pool;gBump=max(gBump,pool*w*1.2);}}
+    }
+    if(uSnow>.01){float lie=smoothstep(1.-uSnow*1.15,1.25-uSnow*1.05,fbm(p*.8)+.35*fbm(p*4.)+.25*((k==4.||k==5.||k==6.||k==8.)?1.:0.)-.22*((k==1.||k==2.||k==0.)?1.:0.));
+      vec3 sn=vec3(.8,.84,.9)*mix(vec3(1.),scanLoose(19,p,1.),.55);C=mix(C*mix(1.,.6,uSnow),sn,lie);gR=mix(gR,.7,lie);}`,
+  { scans: true, snow: false },
 );

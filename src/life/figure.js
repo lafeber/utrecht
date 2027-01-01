@@ -513,6 +513,7 @@ const skin = posed(
       else if(slot==4){gR=.45;if(vL.y<.016)C=vec3(.55);}
       else if(slot==5||slot==6)gR=.15;`,
       {
+        snow: false,
         head: 'varying float vSlot;varying vec3 vHue;',
         vertex: `{vSlot=mod(aB.w,16.);int k=int(vSlot+.5);vHue=k==0?hue(aC.z):k==1?hue(aC.w):k==2?hue(aC.x):k==3?hue(aC.y):k==4?vec3(.03,.025,.022):k==5?vec3(.75):k==6?vec3(.015):k==7?hue(aC.z)*vec3(.8,.42,.42):hue(aO.y);}`,
       },

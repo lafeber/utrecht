@@ -13,7 +13,10 @@ main.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
 const joined = new THREE.WebGLRenderTarget(1, 1, HALF),
   occlusion = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.6, 1.1);
-const quality = { mirror: !touch, ao: !touch, bloom: !touch };
+/** Which costly effects are on; see effects.js. */
+export const effects = { mirror: !touch, ao: !touch, bloom: !touch };
+/** The lens of photo mode. open: how much is blurred; focus: metres. */
+export const lens = { open: 0, focus: 8 };
 
 const vertexShader = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const DEPTH = `uniform sampler2D tDepth;uniform mat4 inv;uniform vec2 near;
@@ -91,8 +94,13 @@ const outQuad = quad(
     wet: U.wet,
     under: U.under,
     time: U.time,
+    ...shared,
+    open: { value: 0 },
+    focus: { value: 8 },
+    ratio: { value: 1 },
   },
-  `varying vec2 vUv;uniform sampler2D tScene,tEye;uniform float night,wet,under,time;
+  `varying vec2 vUv;uniform sampler2D tScene,tEye;uniform float night,wet,under,time,open,focus,ratio;${DEPTH}
+  float blur(float z){return min(.03,open*abs(z-focus)/(z*focus));}
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){
     vec2 uv=vUv;
@@ -101,7 +109,12 @@ const outQuad = quad(
       float n=i==0?5.:11.;vec2 g=vec2(uv.x*n*1.78,uv.y*n+time*(i==0?.22:.05)*(.4+h(vec2(floor(uv.x*n*1.78),7.)))),id=floor(g),q=fract(g)-.5;
       float k=h(id+float(i)*17.),r=.27*h(id+3.)*step(.45,h(id+9.))*smoothstep(1.-wet,1.05-wet,k+.05);vec2 o=(q-(vec2(h(id+1.),h(id+2.))-.5)*.4)*vec2(1.,.75);
       float d=length(o);if(d<r)uv-=o/r*pow(d/r,2.)*.045;}
-    vec3 c=texture2D(tScene,uv).rgb*texture2D(tEye,vec2(.5)).r;float lum=dot(c,vec3(.2126,.7152,.0722));
+    vec3 raw=texture2D(tScene,uv).rgb;
+    if(open>0.){ // out of focus: gather from a disc, but what is sharp and nearer does not bleed into it
+      float z0=zAt(uv),c0=blur(z0),w=1.;float a=h(gl_FragCoord.xy)*6.28;
+      for(int i=0;i<56;i++){a+=2.39996;float r=sqrt((float(i)+.5)/56.)*.03;vec2 q=uv+vec2(cos(a)/ratio,sin(a))*r;float z=zAt(q),cz=z>z0?min(blur(z),c0*1.2):blur(z),k=smoothstep(r-.0015,r+.0015,cz);vec3 v=texture2D(tScene,q).rgb;k*=1.+2.*smoothstep(.8,3.,max(v.r,v.g));raw+=v*k;w+=k;}
+      raw/=w;}
+    vec3 c=raw*texture2D(tEye,vec2(.5)).r;float lum=dot(c,vec3(.2126,.7152,.0722));
     c=mix(vec3(lum),c,1.14);c*=mix(1.,smoothstep(-.12,.5,lum)*1.12,.45*(1.-night));  // richer, deeper shade
     c*=mix(mix(vec3(.94,.98,1.07),vec3(1.03,1.,.96),smoothstep(0.,.5,lum)),vec3(1.),night); // cool shade, warm light
     c*=1.-.22*dot(vUv-.5,vUv-.5);
@@ -128,32 +141,29 @@ resize();
 
 /** Draws a frame; `dt` is the time since the last one, Infinity to let the eye adapt at once. */
 export function draw(dt = Infinity) {
-  mirror(quality.mirror);
+  mirror(effects.mirror);
   shared.near.value.set(camera.near, camera.far);
   renderer.setRenderTarget(main);
   renderer.render(scene, camera);
   mirrored();
-  if (quality.ao) {
+  if (effects.ao) {
     renderer.setRenderTarget(occlusion);
     aoQuad.render(renderer);
   }
-  joinQuad.material.uniforms.ao.value = +quality.ao;
+  joinQuad.material.uniforms.ao.value = +effects.ao;
   renderer.setRenderTarget(joined);
   joinQuad.render(renderer);
-  if (quality.bloom) bloom.render(renderer, null, joined, 0, false);
+  if (effects.bloom) bloom.render(renderer, null, joined, 0, false);
   eyeQuad.material.uniforms.tLast.value = eyes[0].texture;
   eyeQuad.material.uniforms.pace.value = 1 - Math.exp(-dt * 1.4);
   renderer.setRenderTarget(eyes[1]);
   eyeQuad.render(renderer);
   eyes.reverse();
-  outQuad.material.uniforms.tEye.value = eyes[0].texture;
+  const o = outQuad.material.uniforms;
+  o.tEye.value = eyes[0].texture;
+  o.open.value = lens.open;
+  o.focus.value = lens.focus;
+  o.ratio.value = camera.aspect;
   renderer.setRenderTarget(null);
   outQuad.render(renderer);
-}
-
-/** Gives up one costly effect; false when there is nothing left to give up. */
-export function simplify() {
-  const k = ['mirror', 'ao', 'bloom'].find(k => quality[k]);
-  if (k) quality[k] = false;
-  return !!k;
 }

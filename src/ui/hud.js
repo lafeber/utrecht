@@ -7,6 +7,7 @@ import { P } from '../player/player.js';
 import { dist, fmt } from './distance.js';
 import { drawMap } from './map.js';
 import { toast } from './toast.js';
+import { tr } from './lang.js';
 let target = null;
 let lastS = [1e9, 0],
   street = 'Utrecht';
@@ -42,6 +43,6 @@ export function hud(sp) {
         localStorage.utrecht = JSON.stringify(PLACES.filter(p => p.done).map(p => p.name));
       } catch {}
     }
-  } else $('goal').lastElementChild.textContent = 'All twelve found';
+  } else $('goal').lastElementChild.textContent = tr('All twelve found');
   drawMap(target);
 }

@@ -1,9 +1,12 @@
 import { $ } from '../dom.js';
 import { game } from '../state.js';
-import { setTime } from '../render/sky.js';
+import { own } from '../player/bike.js';
+import { my } from '../water/boats.js';
+import { menu } from './menu.js';
+import { tr } from './lang.js';
 import { geocode, PLACES } from '../places.js';
-import { begin, goTo } from '../player/player.js';
-import { bike, keys } from '../player/input.js';
+import { begin, goTo, P, setBike } from '../player/player.js';
+import { keys } from '../player/input.js';
 import { dist, fmt } from './distance.js';
 import { toast } from './toast.js';
 export function panel(on) {
@@ -13,7 +16,7 @@ export function panel(on) {
     return;
   }
   keys.clear();
-  $('msg').textContent = 'Or choose one of the twelve:';
+  $('msg').textContent = tr('Or choose one of the twelve:');
   $('list').replaceChildren(
     ...PLACES.map(p => {
       const li = document.createElement('li'),
@@ -22,7 +25,7 @@ export function panel(on) {
         c = document.createElement('span');
       a.textContent = p.name;
       if (p.done) a.className = 'done';
-      c.textContent = p.done ? 'found' : fmt(dist(p));
+      c.textContent = p.done ? tr('found') : fmt(dist(p));
       b.append(a, c);
       b.onclick = () => {
         panel(false);
@@ -41,29 +44,29 @@ $('find').onsubmit = async e => {
   e.preventDefault();
   const q = $('q').value.trim();
   if (!q) return;
-  $('msg').textContent = 'Looking it up…';
+  $('msg').textContent = tr('Looking it up…');
   try {
     const r = await geocode(/utrecht|,/i.test(q) ? q : q + ', Utrecht');
     if (!r) {
-      $('msg').textContent = 'No address found. Try street, number and town.';
+      $('msg').textContent = tr('No address found. Try street, number and town.');
       return;
     }
     panel(false);
     travel(r);
     toast(r.name, 'Building the streets around it.', 4000);
   } catch {
-    $('msg').textContent = 'Address search is not answering right now.';
+    $('msg').textContent = tr('Address search is not answering right now.');
   }
 };
-$('bPlaces').onclick = () => panel(true);
-$('bClose').onclick = () => panel(false);
-$('bBike').onclick = () => {
-  bike();
-  $('c').focus();
+$('bPlaces').onclick = () => {
+  menu(false);
+  panel(true);
 };
-$('bTime').onclick = () => {
-  setTime((game.tod + 1) % 3);
-  $('c').focus();
+$('bClose').onclick = () => panel(false);
+$('bFetch').onclick = () => {
+  own.at = null;
+  menu(false);
+  if (!P.swim && !my.boat) setBike(true);
 };
 $('bWalk').onclick = () => begin(false);
 $('bRide').onclick = () => begin(true);

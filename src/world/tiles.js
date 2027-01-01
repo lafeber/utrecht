@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { DEPTH, RES, T, WATER_Y } from '../config.js';
 import { $, touch } from '../dom.js';
-import { focus, origin, toRD } from '../state.js';
+import { tr } from '../ui/lang.js';
+import { focus, game, origin, toRD } from '../state.js';
 import { scene } from '../render/engine.js';
 import { mats } from '../render/materials/index.js';
 import { waters } from '../render/mirror.js';
@@ -146,6 +147,7 @@ function got(w, d) {
     ['car', some(d.cars, i => i % 6 != 3)],
     ['van', some(d.cars, i => i % 6 == 3)],
     ['bulb', d.bulbs],
+    ['light', d.lamps],
   ])
     sow(t, name, list);
   for (let k = 0; k < THINGS.length; k++) {
@@ -206,12 +208,8 @@ export function stream() {
       w.busy = n;
       w.postMessage({ tx: n.tx, ty: n.ty, bases, city });
     }
-  const ok = [...tiles.values()].filter(t => t.state == 'ok'),
-    first = want.slice(0, 9).filter(v => tiles.get(key(v[1], v[2]))?.state == 'ok').length;
-  $('load').textContent =
-    first < 9
-      ? `Loading the city: ${first} of 9 blocks.`
-      : `${ok.reduce((s, t) => s + t.n, 0).toLocaleString('en')} buildings around you.`;
+  const first = want.slice(0, 9).filter(v => tiles.get(key(v[1], v[2]))?.state == 'ok').length;
+  if (game.mode == 'title') $('load').textContent = first < 9 ? `${tr('Loading the city…')} ${first}/9` : '';
 }
 function at(x, z) {
   const [X, Y] = toRD(x, z),

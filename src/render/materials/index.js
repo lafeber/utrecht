@@ -45,7 +45,7 @@ export const mats = {
     [],
     `if(C.g>C.r*1.05){float a=vn(vL.xy*7.+vL.z*5.3),b=vn(vL.zy*8.1+vL.x*4.7);if(a+b<.72)discard;C*=.55+.85*vn(vL.xz*11.+vL.y*13.);}`,
   ),
-  prop: patch(std({ vertexColors: true, roughness: 0.55 }), [], '', { wet: true }),
+  prop: patch(std({ vertexColors: true, roughness: 0.55 }), [], 'C*=1.-.3*uDamp;gR*=1.-.5*uDamp;', { wet: true }),
   // paint and glass that shine; dark parts are windows
   car: patch(
     std({ vertexColors: true, roughness: 0.3, metalness: 0.1 }),

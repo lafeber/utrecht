@@ -48,6 +48,7 @@ const grassMat = swayed(
       [['float', 'aT']],
       `float w=1.-clamp(abs(uSeason-2.),0.,1.);C=mix(vec3(.13,.19,.045),vec3(.25,.33,.1),v_aT);C=mix(C,C*vec3(1.1,.95,.8),w);`,
       {
+        snow: false,
         head: 'uniform float uWind,uSeason;',
         vertex: `{vec2 w0=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz;transformed.xz+=aT*uWind*.03*vec2(sin(uTime*2.+w0.x*1.3+w0.y),cos(uTime*1.7+w0.y*1.1));}`,
       },

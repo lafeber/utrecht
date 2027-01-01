@@ -171,3 +171,9 @@ export function moveBirds(dt, P) {
   birds.finish();
   tall.finish();
 }
+
+/** Where the pigeons are, and whether they are in the air. */
+export const flockAt = () => {
+  const b = spot && flock.find(q => Math.hypot(q.x - focus.x, q.z - focus.z) < 40);
+  return b ? { x: b.x, z: b.z, up: b.fly > 0 } : null;
+};

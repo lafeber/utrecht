@@ -3,7 +3,10 @@ import shots from './shots.json';
 import { focus, game, origin } from './state.js';
 import { random } from './seed.js';
 import { camera, renderer, scene, size } from './render/engine.js';
-import { loadSky, setTime, sky } from './render/sky.js';
+import { relight, setClock, sky, skyReady } from './render/sky.js';
+import { now as weather, setWeather } from './render/weather.js';
+import { updateFall } from './render/fall.js';
+import { updateLamps } from './render/lamps.js';
 import { aimSun } from './render/sun.js';
 import { loadScans } from './render/scans.js';
 import { draw } from './render/post.js';
@@ -22,6 +25,7 @@ import { people } from './life/people.js';
 import { moveBirds } from './life/birds.js';
 import { moveTraffic } from './life/traffic.js';
 
+const HOURS = [15, 19.7, 23.2];
 export async function takeShot(name) {
   const shot = shots.find(s => s.name == name);
   if (!shot) throw new Error(`Unknown test view "${name}"`);
@@ -35,7 +39,10 @@ export async function takeShot(name) {
   [focus.x, , focus.z] = at(radius > 2 ? shot.to : shot.from);
   renderer.setPixelRatio(1);
   size();
-  setTime(shot.time ?? 0);
+  U.season.value = shot.season ?? 0;
+  setClock(HOURS[shot.time ?? 0] * 3600);
+  setWeather(shot.weather ?? 'sunny', true);
+  relight();
 
   const scans = loadScans();
   let failed;
@@ -54,14 +61,11 @@ export async function takeShot(name) {
   }
   updateTrees(true);
   updateScatter(true);
-  U.season.value = shot.season ?? 0;
   updateLitter(true);
   random.reset();
-  game.seconds = shot.clock ?? 15 * 3600;
   const still = { x: 1e9, y: 0, z: 0, vx: 0, vz: 0, yaw: 0 };
   for (let i = 0; i < 240; i++) {
     U.time.value += 1 / 30;
-    game.seconds += 1 / 30;
     moveTraffic(1 / 30, still);
     people(1 / 30, still);
     moveBirds(1 / 30, still);
@@ -88,7 +92,11 @@ export async function takeShot(name) {
   drawFloats();
   drawBoats();
   U.under.value = shot.under ? 1 : 0;
-  await Promise.all([loadFar(), scans, loadSky(game.tod)]);
+  await Promise.all([loadFar(), scans, skyReady()]);
+  relight();
+  updateFall(camera.position, false, weather.snow);
+  updateLamps(0, true);
+  if (weather.rain && shot.from[2] < 10) U.wet.value = 0.34;
   scene.fog.near = far.ready ? 1100 : radius > 2 ? 300 : 110;
   scene.fog.far = far.ready ? 3200 : radius * 200 + (radius > 2 ? 250 : 90);
   sky.position.copy(camera.position);

@@ -21,9 +21,11 @@ export let level = null;
 
 /** Ripples from the wind. The shader has the same sum: see AMBIENT in materials/water.js. */
 export const ambient = (x, z, t) =>
-  0.011 * Math.sin(1.7 * x + 0.9 * z + 1.9 * t) +
-  0.008 * Math.sin(-1.1 * x + 2.3 * z + 2.4 * t + 1) +
-  0.006 * Math.sin(3.1 * x - 1.9 * z + 3.1 * t + 2);
+  U.ice.value
+    ? 0
+    : 0.011 * Math.sin(1.7 * x + 0.9 * z + 1.9 * t) +
+      0.008 * Math.sin(-1.1 * x + 2.3 * z + 2.4 * t + 1) +
+      0.006 * Math.sin(3.1 * x - 1.9 * z + 3.1 * t + 2);
 /** Height of the water at a point, at time t. Everything that floats asks this. */
 export function waterHeight(x, z, t = U.time.value) {
   return (level ?? 0) + ambient(x, z, t) + field.at(x, z);
@@ -132,7 +134,11 @@ export function updateWater(dt, x, z, each) {
   }
   rest = Math.min(rest + dt, game.mode == 'shot' ? 1e9 : 0.1);
   let ran = false;
-  while (rest >= DT) {
+  if (U.ice.value && !field.calm) {
+    field.quiet();
+    upload();
+  }
+  while (rest >= DT && !U.ice.value) {
     rest -= DT;
     each?.(DT);
     field.step();

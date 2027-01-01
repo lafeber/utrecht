@@ -45,6 +45,7 @@ const mat = moved(
       [],
       `if(C.r>.9&&C.b>.9&&C.g<.1){C=vPaint;gR=.35;}else if(C.r>.55)gR=.3;if(C.r>.95&&C.g>.95&&C.b<.5)gE=vec3(1.,.8,.4)*uNight*6.;`,
       {
+        snow: false,
         head: 'varying vec3 vPaint;',
         vertex: 'vPaint=pow(vec3(floor(aH.x/65536.),floor(mod(aH.x,65536.)/256.),mod(aH.x,256.))/255.,vec3(2.2));',
       },
