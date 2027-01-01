@@ -116,3 +116,32 @@ def project(P, info, w, h):
     u, v = u * s + w / 2, v * s + h / 2
     u = np.where(bad, -9, u)
     return u, v
+
+
+def directions(u, v, info):
+    """The other way round: where the points of a photo (0..1) lie, as directions east, north and up."""
+    w, h = info["size"]
+    kind = info.get("kind")
+    if kind in ("spherical", "equirectangular"):
+        lon, lat = (u - 0.5) * 2 * np.pi, (0.5 - v) * np.pi
+        c = np.stack([np.sin(lon) * np.cos(lat), -np.sin(lat), np.cos(lon) * np.cos(lat)], -1)
+        ok = np.ones(len(u), bool)
+    else:
+        f, k1, k2 = (list(info.get("lens") or []) + [0, 0, 0])[:3]
+        s = (f or 0.85) * max(w, h)
+        x, y = (u * w - w / 2) / s, (v * h - h / 2) / s
+        far = np.hypot(x, y)
+        r = far.copy()
+        # undo the bend of the lens by trying
+        for _ in range(12):
+            r = far / (1 + r * r * (k1 + r * r * k2))
+        if kind == "fisheye":
+            m = np.sin(r) / np.maximum(far, 1e-9)
+            c = np.stack([x * m, y * m, np.cos(r)], -1)
+        else:
+            m = r / np.maximum(far, 1e-9)
+            c = np.stack([x * m, y * m, np.ones_like(x)], -1)
+            c /= np.linalg.norm(c, axis=1, keepdims=True)
+        ok = np.isfinite(c).all(1) & (r < 1.5)
+    R, _ = cv2.Rodrigues(np.array(info["turn"], float))
+    return c @ R, ok

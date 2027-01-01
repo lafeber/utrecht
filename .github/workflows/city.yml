@@ -6,7 +6,7 @@ on:
       job:
         description: What to make
         type: choice
-        options: [city, scans, sample, life, shops, lines, streetviews, walls]
+        options: [city, scans, sample, life, shops, lines, streetviews, walls, walls-cut]
         default: city
   push:
     branches: [main]
@@ -226,3 +226,29 @@ jobs:
           cd walls && git init -q -b "$b" && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'What is in street photos on Mapillary, CC BY-SA 4.0, makers in cameras.json'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$b"
+
+  # The next steps: put the photos in the right place and cut the fronts out of them.
+  walls-cut:
+    if: inputs.job == 'walls-cut'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q opencv-python-headless scipy numba
+      - run: |
+          git fetch -q --depth 1 origin fronts && git show FETCH_HEAD:fronts.json > fronts.json
+          git fetch -q --depth 1 origin streetviews && git show FETCH_HEAD:views.json > views.json
+          git clone -q --depth 1 -b walls-look "https://github.com/${{ github.repository }}" look
+      - run: node scripts/get-city.mjs
+      - run: mkdir walls && python -u scripts/walls/place.py views.json look public/city walls/places.json
+      - run: python -u scripts/walls/cut.py fronts.json views.json look walls/places.json walls
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+      - run: |
+          cd walls && git init -q -b walls && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Walls in street photos on Mapillary, CC BY-SA 4.0, makers in makers.json'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" walls
