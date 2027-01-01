@@ -1,6 +1,6 @@
 // Everything that sticks out of a building: cornices, gables, pipes, awnings, chimneys, dormers. Not in any register: made up,
 // after the age, size and use of each building. Two meshes come out: coloured trim, and boards with names.
-import { hash } from '../../src/world/worker/random.js';
+import { hash, strHash } from '../../src/world/worker/random.js';
 import { bays } from '../../src/world/worker/buildings.js';
 
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
@@ -22,13 +22,15 @@ const WHITE = [0.78, 0.76, 0.7],
     [0.06, 0.1, 0.2],
     [0.55, 0.52, 0.45],
   ];
-/** How many names there are of each kind; see src/render/signs.js. */
-export const NAMES = { shop: 32, cafe: 16 };
+/** Shape of a cell with a name in src/render/signs.js, and how much of it is left free around the letters. */
+export const CELL = 6;
 
 export class Trim {
   constructor() {
     this.t = { pos: [], nor: [], col: [] };
     this.s = { pos: [], nor: [], uv: [] };
+    /** The names on the boards: [name, what it is]. */
+    this.names = [];
   }
   /** A flat shape with corners in order, seen from the side its corners go round counterclockwise. */
   face(ps, c) {
@@ -64,16 +66,21 @@ export class Trim {
       c,
     );
   }
-  board(ps, cell) {
-    // eight across four columns: see the atlas in src/render/signs.js
+  /** The number of a name on the sheet of this tile. */
+  name(text, what) {
+    const i = this.names.findIndex(n => n[0] == text && n[1] == what);
+    return i < 0 ? this.names.push([text, what]) - 1 : i;
+  }
+  /** A part of a board: x0 to x1 of cell number `cell`. v counts rows, and is divided by their number in the end. */
+  board(ps, cell, x0 = 0.01, x1 = 0.99) {
     const n = unit(cross(add(ps[1], ps[0], -1), add(ps[2], ps[0], -1))),
-      x = (cell % 4) / 4,
-      y = 1 - (Math.floor(cell / 4) + 1) / 12,
+      x = x => ((cell % 4) + x) / 4,
+      y = Math.floor(cell / 4),
       uv = [
-        [x, y],
-        [x + 0.25, y],
-        [x + 0.25, y + 1 / 12],
-        [x, y + 1 / 12],
+        [x(x0), y + 0.97],
+        [x(x1), y + 0.97],
+        [x(x1), y + 0.03],
+        [x(x0), y + 0.03],
       ];
     for (const i of [0, 1, 2, 0, 2, 3]) {
       this.s.pos.push(...ps[i]);
@@ -83,8 +90,10 @@ export class Trim {
   }
 }
 
-/** Trim of one facade. g: a wall as finishWalls describes it; S: the style of the building. Returns spots for a terrace. */
-export function dress(T, S, g, emitBrick) {
+/**
+ * Trim of one facade. g: a wall as finishWalls describes it; S: the style of the building. shops: what is behind it, with its part of the front. Returns spots for
+ * a terrace. */
+export function dress(T, S, g, emitBrick, shops = []) {
   const { W, H, base, n, at, eave, y1, street } = g,
     s = S.seed,
     r = k => hash(s * 91.7 + k * 13.1),
@@ -112,6 +121,28 @@ export function dress(T, S, g, emitBrick) {
         for (let u = 0.35; u < W - 0.2; u += bw / 2) box(u - 0.06, u + 0.06, top - 0.34, top - 0.14, 0.1, 0.24, WHITE);
     } else if (S.style < 2) box(-0.02, W + 0.02, top - 0.12, top + 0.03, 0.01, 0.17, old ? WHITE : ZINC);
     else box(0, W, top - 0.06, top + 0.05, -0.02, 0.05, ZINC);
+  }
+  if (S.piers && H > 8) {
+    // brick piers from the ground to above the cornice, between all windows
+    const d = S.piers,
+      hw = Math.min(0.42, bw * 0.17);
+    for (let i = 0; i <= count; i++) {
+      const u = Math.max(hw, Math.min(W - hw, i * bw)),
+        big = i % 4 == 0 ? 1.5 : 1,
+        [a, b, e, y] = [u - hw * big, u + hw * big, d * big, top + 0.5 * big];
+      emitBrick([P(a, base - 0.3, e), P(b, base - 0.3, e), P(b, y, e), P(a, y, e)]);
+      emitBrick([P(b, base - 0.3, e), P(b, base - 0.3, 0), P(b, y, 0), P(b, y, e)]);
+      emitBrick([P(a, base - 0.3, 0), P(a, base - 0.3, e), P(a, y, e), P(a, y, 0)]);
+      box(
+        a - 0.05,
+        b + 0.05,
+        y,
+        y + 0.14,
+        -0.1,
+        e + 0.06,
+        S.wall.map(v => v * 0.75),
+      );
+    }
   }
   if (!street) return out;
   if (S.style < 2) {
@@ -150,52 +181,68 @@ export function dress(T, S, g, emitBrick) {
         box(u - 1.15, u + 1.15, y + 0.08, y + 1.0, 1.1, 1.14, [0.2, 0.23, 0.25]);
         for (const q of [-1.15, 1.11]) box(u + q, u + q + 0.04, y + 0.08, y + 1.0, 0, 1.12, [0.2, 0.23, 0.25]);
       }
-  if (use && use < 3 && g.main) {
-    // a board with a name, for half of them an awning, and sometimes a sign that hangs out over the street
-    const cell = use == 2 ? NAMES.shop + Math.floor(r(11) * NAMES.cafe) : Math.floor(r(11) * NAMES.shop),
-      y = base + Math.min(fh * 0.86, 3.05),
-      h = 0.42,
-      w = Math.min(W - 0.5, h * 7.2),
-      u = W / 2 - w / 2;
+  const y = base + Math.min(fh * 0.86, 3.05);
+  for (const shop of shops) front(T, shop, { P, box, y, out });
+  // the register says shop or cafe, but nobody knows its name: a plain board
+  if (use && use < 3 && g.main && !shops.length)
     box(
       0.12,
       W - 0.12,
       y - 0.04,
-      y + h + 0.04,
+      y + 0.46,
       0,
       0.07,
       AWNINGS[Math.floor(r(12) * 5)].map(v => v * 0.45),
     );
-    T.board([P(u, y, 0.085), P(u + w, y, 0.085), P(u + w, y + h, 0.085), P(u, y + h, 0.085)], cell);
-    if (r(13) < 0.5) {
-      const c = AWNINGS[Math.floor(r(14) * 5)],
-        d = 1.25,
-        stripes = Math.max(3, Math.round((W - 0.5) / 0.42));
-      for (let i = 0; i < stripes; i++) {
-        const a = 0.25 + ((W - 0.5) * i) / stripes,
-          b = 0.25 + ((W - 0.5) * (i + 1)) / stripes,
-          k = i % 2 && r(15) < 0.6 ? WHITE : c;
-        T.face([P(a, y - 0.62, d), P(b, y - 0.62, d), P(b, y - 0.08, 0.05), P(a, y - 0.08, 0.05)], k);
-        T.face([P(a, y - 0.08, 0.05), P(b, y - 0.08, 0.05), P(b, y - 0.62, d), P(a, y - 0.62, d)], k);
-        T.face([P(a, y - 0.8, d), P(b, y - 0.8, d), P(b, y - 0.62, d), P(a, y - 0.62, d)], k);
-        T.face([P(b, y - 0.8, d), P(a, y - 0.8, d), P(a, y - 0.62, d), P(b, y - 0.62, d)], k);
-      }
-    }
-    if (r(16) < 0.45) {
-      const u1 = r(17) < 0.5 ? 0.3 : W - 0.3,
-        v = y + 0.75;
-      T.bar(P(u1, v + 0.36, 0), P(u1, v + 0.36, 0.85), 0.03, 0.03, [0.03, 0.03, 0.03]);
-      const q = d => [P(u1 + d, v, 0.12), P(u1 + d, v, 0.82), P(u1 + d, v + 0.3, 0.82), P(u1 + d, v + 0.3, 0.12)];
-      box(u1 - 0.02, u1 + 0.02, v - 0.03, v + 0.33, 0.1, 0.84, [0.05, 0.04, 0.035]);
-      T.board(q(-0.03), cell);
-      const [a, b, c, d] = q(0.03);
-      T.board([b, a, d, c], cell);
-    }
-    if (use == 2 && r(18) < 0.75)
-      for (let k = 0; k < Math.min(4, Math.floor(W / 2.3)); k++) out.terrace.push(P(1.2 + k * 2.3, 0, 2.3));
-  }
   if (!flat && old && y1 - eave > 1.2 && W < 11) gable(T, S, g, P, box, emitBrick, r);
   return out;
+}
+
+/** One shop on a front: its board, for some an awning, and sometimes a sign that hangs out over the street. */
+function front(T, { name, what, kind, from, to }, { P, box, y, out }) {
+  const r = k => hash(strHash(name) * 91.7 + k * 13.1),
+    a = from + 0.12,
+    b = to - 0.12,
+    w = b - a,
+    cell = T.name(name, what),
+    h = Math.min(0.46, w / 4.2),
+    half = Math.min(w, h * CELL) / 2,
+    m = (a + b) / 2,
+    d = 0.085,
+    strip = (u0, u1, x0, x1) => T.board([P(u0, y, d), P(u1, y, d), P(u1, y + h, d), P(u0, y + h, d)], cell, x0, x1);
+  box(a - 0.03, b + 0.03, y - 0.05, y + h + 0.05, 0, 0.075, [0.035, 0.033, 0.03]);
+  strip(m - half, m + half);
+  if (half < w / 2 - 0.05) {
+    // the rest of the board has the colour of the edge of its cell
+    strip(a, m - half, 0.012, 0.02);
+    strip(m + half, b, 0.98, 0.988);
+  }
+  if (r(13) < (kind == 2 ? 0.6 : 0.3)) {
+    const c = AWNINGS[Math.floor(r(14) * 5)],
+      e = 1.25,
+      n = Math.max(3, Math.round(w / 0.42));
+    for (let i = 0; i < n; i++) {
+      const p = a + (w * i) / n,
+        q = a + (w * (i + 1)) / n,
+        k = i % 2 && r(15) < 0.4 ? WHITE : c;
+      T.face([P(p, y - 0.62, e), P(q, y - 0.62, e), P(q, y - 0.08, 0.05), P(p, y - 0.08, 0.05)], k);
+      T.face([P(p, y - 0.08, 0.05), P(q, y - 0.08, 0.05), P(q, y - 0.62, e), P(p, y - 0.62, e)], k);
+      T.face([P(p, y - 0.8, e), P(q, y - 0.8, e), P(q, y - 0.62, e), P(p, y - 0.62, e)], k);
+      T.face([P(q, y - 0.8, e), P(p, y - 0.8, e), P(p, y - 0.62, e), P(q, y - 0.62, e)], k);
+    }
+  }
+  if (r(16) < 0.45) {
+    const u = r(17) < 0.5 ? from + 0.3 : to - 0.3,
+      v = y + 0.75,
+      q = s => [P(u + s, v, 0.12), P(u + s, v, 1.02), P(u + s, v + 0.24, 1.02), P(u + s, v + 0.24, 0.12)];
+    T.bar(P(u, v + 0.3, 0), P(u, v + 0.3, 1.05), 0.03, 0.03, [0.03, 0.03, 0.03]);
+    box(u - 0.02, u + 0.02, v - 0.03, v + 0.27, 0.1, 1.04, [0.05, 0.04, 0.035]);
+    T.board(q(-0.03), cell);
+    const [e, f, g, i] = q(0.03);
+    T.board([f, e, i, g], cell);
+  }
+  if (/restaurant|cafe|bar|pub|ice_cream/.test(what) && r(18) < 0.75)
+    for (let k = 0; k < Math.min(4, Math.floor(w / 2.3)); k++) out.terrace.push(P(a + 1.1 + k * 2.3, 0, 2.3));
 }
 
 /** The top of an old front: stepped, bell or neck shaped, or a plain point with a coping. */

@@ -10,7 +10,15 @@ on:
         default: city
   push:
     branches: [main]
-    paths: ['scripts/city/**', 'scripts/bake.mjs', 'scripts/raw.mjs', 'scripts/extra.mjs', 'scripts/more.mjs']
+    paths:
+      [
+        'scripts/city/**',
+        'scripts/bake.mjs',
+        'scripts/data/shops.json',
+        'scripts/raw.mjs',
+        'scripts/extra.mjs',
+        'scripts/more.mjs',
+      ]
 
 concurrency: { group: 'city-${{ inputs.job }}', cancel-in-progress: true }
 

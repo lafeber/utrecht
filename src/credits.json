@@ -65,6 +65,13 @@
           "url": "https://open-meteo.com/",
           "licence": "CC BY 4.0",
           "changes": "The weather of this moment, fetched when the player asks for it."
+        },
+        {
+          "name": "OpenStreetMap",
+          "by": "OpenStreetMap contributors",
+          "url": "https://www.openstreetmap.org/copyright",
+          "licence": "ODbL 1.0",
+          "changes": "Names, kinds and places of shops, cafes, restaurants and museums, in scripts/data/shops.json; lettering and colours are invented."
         }
       ]
     },

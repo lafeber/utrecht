@@ -33,11 +33,11 @@ export function patch(
   m,
   attrs,
   frag,
-  { scans = false, wet = false, snow = true, vertex = '', bend = '', head = '' } = {},
+  { scans = false, wet = false, snow = true, vertex = '', bend = '', head = '', lib = '' } = {},
 ) {
   if (scans) frag = `gBump=1.;gS=gQ=vec2(0.);${frag}`;
   const base = m.onBeforeCompile; // the shadow steps
-  m.customProgramCacheKey = () => frag + vertex + bend + wet + snow;
+  m.customProgramCacheKey = () => frag + lib + vertex + bend + wet + snow;
   m.onBeforeCompile = s => {
     base(s);
     s.uniforms.uSunD = U.sunD;
@@ -61,7 +61,7 @@ export function patch(
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `${wet ? '#define WET\n' : ''}#include <common>\n${attrs.map(([t, n]) => `${n == 'aP' ? 'flat ' : ''}varying ${t} v_${n};`).join('')}varying vec3 vL;uniform float uNight,uTime,uLevel,uUnder,uRain,uDamp,uMist,uSnow;uniform vec4 uLamps[8];uniform vec3 uSunD,uSunC,uMurk;float gR,gBump;vec3 gE;${NOISE}${scans ? SCAN : ''}${head}
+        `${wet ? '#define WET\n' : ''}#include <common>\n${attrs.map(([t, n]) => `${n == 'aP' ? 'flat ' : ''}varying ${t} v_${n};`).join('')}varying vec3 vL;uniform float uNight,uTime,uLevel,uUnder,uRain,uDamp,uMist,uSnow;uniform vec4 uLamps[8];uniform vec3 uSunD,uSunC,uMurk;float gR,gBump;vec3 gE;${NOISE}${scans ? SCAN : ''}${head}${lib}
       float brick(vec2 p,vec2 s,float j,out float id){p.y/=s.y;float r=floor(p.y);p.x=p.x/s.x+mod(r,2.)*.5;id=h21(vec2(floor(p.x),r));vec2 f=fract(p),w=vec2(j)/s;vec2 a=smoothstep(vec2(0.),w,f)*smoothstep(vec2(0.),w,1.-f);return a.x*a.y;}`,
       )
       .replace(

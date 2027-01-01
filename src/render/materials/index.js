@@ -61,7 +61,6 @@ export const mats = {
     `C*=.8+.3*fbm(vL.xz*.9+vL.y*1.3);float dg=max(C.r,max(C.g,C.b));gR=dg<.07?.18:.62;`,
     { wet: true },
   ),
-  sign: patch(std({ map: signs(), roughness: 0.5, side: THREE.DoubleSide }), [], 'gE+=C*uNight*.55;'),
   lampHead: patch(std({ color: 0xfff0d0, emissive: 0xffb35c, emissiveIntensity: 0 }), [], ''),
   pool: new THREE.MeshBasicMaterial({
     color: 0xffa64d,
@@ -72,3 +71,7 @@ export const mats = {
     map: glow(),
   }),
 };
+
+/** The boards of one tile, with the names that are on them. */
+export const signBoards = names =>
+  patch(std({ map: signs(names), roughness: 0.5, side: THREE.DoubleSide }), [], 'gE+=C*uNight*.55;');

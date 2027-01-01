@@ -11,7 +11,7 @@ const DRESSED = 8,
   PLAIN = 7,
   SLATE = 12;
 // [colour, kind of wall]
-const tuff = [[0.49, 0.4, 0.285], TUFF],
+const tuff = [[0.5, 0.385, 0.265], TUFF],
   brick = [[0.5, 0.27, 0.155], BRICKWORK],
   stone = [[0.56, 0.5, 0.4], DRESSED],
   grey = [[0.5, 0.455, 0.375], DRESSED],

@@ -11,7 +11,7 @@ export async function finished(root, tx, ty) {
   const known = await index;
   if (!known?.tiles.has(`${tx}_${ty}`)) return null;
   const buffer = await fetchPacked(`${root}${tx}_${ty}.bin?${known.made}`);
-  const { count, arrays: a } = unpack(buffer),
+  const { count, names, arrays: a } = unpack(buffer),
     metres = (v, s) => Float32Array.from(v, x => x / s),
     sum = v => {
       for (let i = 1; i < v.length; i++) v[i] += v[i - 1];
@@ -27,6 +27,7 @@ export async function finished(root, tx, ty) {
     build: { p: metres(a.bp, 256), n: a.bn, c: a.bc, u: metres(a.bu, 128), a: a.ba, i: a.bi },
     trim: a.tp && { p: metres(a.tp, 256), n: a.tn, c: a.tc, i: a.ti },
     signs: a.sp && { p: metres(a.sp, 256), n: a.sn, t: a.su, i: a.si },
+    names,
     terrace: a.terrace,
     low: a.low,
     lowH: sum(a.lowH),

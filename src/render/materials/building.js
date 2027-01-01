@@ -1,5 +1,17 @@
 import * as THREE from 'three';
 import { patch, std } from './patch.js';
+const BLOCKS = `
+// tuff: rough blocks that all weathered in their own way, some replaced by lighter stone
+vec3 blocks(vec2 q,float px){
+      float cr=.3,row=floor(q.y/cr),bl=.58+.2*h21(vec2(row,3.1));vec2 bx=vec2(q.x/bl+h21(vec2(row,7.7)),q.y/cr),id=floor(bx),fb=fract(bx);
+      float far_=1.-smoothstep(.12,.4,px),h1_=h21(id+.5),h2_=h21(id.yx+19.3),zone=fbm(q*.16+5.),grime=fbm(vec2(q.x*.45,q.y*.13)+11.);
+      vec3 tone=mix(vec3(.8,.71,.58),vec3(1.2,1.1,.9),h1_);tone=mix(tone,vec3(.52,.47,.42),step(.84,h2_+zone*.25-.1)*.8);tone=mix(tone,vec3(1.45,1.43,1.34),step(.9,fract(h1_*13.7)+(zone-.5)*.25)*.75);
+      tone=mix(tone,vec3(1.2,.98,.7),step(.78,fract(h2_*7.3))*.5);vec3 C=mix(vec3(.93,.89,.82),tone,far_);
+      float jt=max(smoothstep(.045+px/bl,.0,min(fb.x,1.-fb.x)*bl*1.6),smoothstep(.045+px/cr,.0,min(fb.y,1.-fb.y)*cr*3.));C*=1.-.32*jt*far_;
+vec3 s=scan(3,q*.9+id*.37,.6);C*=mix(1.,dot(s,vec3(.4)),.8)*(.82+.36*vn(q*14.)*far_+.0);
+      C*=mix(1.,.5,smoothstep(.45,.8,grime)*.75);C*=.86+.28*fbm(q*.7);
+      return C;}
+`;
 // aP: wall width, eave height, building seed, style + 16 if people walk past it + 32 times its use (1 shop, 2 cafe, 3 office)
 export const building = patch(
   std({ vertexColors: true, side: THREE.DoubleSide }),
@@ -14,19 +26,12 @@ export const building = patch(
       vec3 s=scan(3,q*1.1+sd,.5);C*=mix(1.,dot(s,vec3(.4)),.5);gBump=.5;float soot=fbm(vec2(q.x*.5,q.y*.16)+3.);
       C*=mix(vec3(1.12,1.08,1.),vec3(.5,.47,.42),smoothstep(.38,.72,soot));C*=.84+.3*fbm(q*2.1);
       gE+=C*vec3(1.,.7,.36)*uNight*.3*exp(-max(q.y-20.,0.)*.006);}
-    else if(st==6.){ // tuff: rough blocks that all weathered in their own way, some replaced by lighter stone
-      float cr=.3,row=floor(q.y/cr),bl=.58+.2*h21(vec2(row,3.1));vec2 bx=vec2(q.x/bl+h21(vec2(row,7.7)),q.y/cr),id=floor(bx),fb=fract(bx);
-      float far_=1.-smoothstep(.12,.4,px),h1_=h21(id+.5),h2_=h21(id.yx+19.3),zone=fbm(q*.16+5.),grime=fbm(vec2(q.x*.45,q.y*.13)+11.);
-      vec3 tone=mix(vec3(.8,.71,.58),vec3(1.2,1.1,.9),h1_);tone=mix(tone,vec3(.52,.47,.42),step(.84,h2_+zone*.25-.1)*.8);tone=mix(tone,vec3(1.45,1.43,1.34),step(.9,fract(h1_*13.7)+(zone-.5)*.25)*.75);
-      tone=mix(tone,vec3(1.2,.98,.7),step(.78,fract(h2_*7.3))*.5);C*=mix(vec3(.93,.89,.82),tone,far_);
-      float jt=max(smoothstep(.045+px/bl,.0,min(fb.x,1.-fb.x)*bl*1.6),smoothstep(.045+px/cr,.0,min(fb.y,1.-fb.y)*cr*3.));C*=1.-.32*jt*far_;
-vec3 s=scan(3,q*.9+id*.37,.6);C*=mix(1.,dot(s,vec3(.4)),.8)*(.82+.36*vn(q*14.)*far_+.0);gBump=1.1;
-      C*=mix(1.,.5,smoothstep(.45,.8,grime)*.75);C*=.86+.28*fbm(q*.7);
+    else if(st==6.){C*=blocks(q,px);gBump=1.1;
       gE+=C*vec3(1.,.7,.36)*uNight*.32*(.55+.45*fbm(q*vec2(.4,.1)))*exp(-max(q.y-20.,0.)*.006);}
     else if(st<9.){
       // which brick: rough hand-made ones on old houses, neat ones on later ones, plaster on the light ones
       float light=step(.68,min(C.r,min(C.g,C.b))),pick=fract(sd*53.7);vec3 N=normalize(cross(dFdx(vL),dFdy(vL)));vec2 at=q+vec2(floor(sd*97.)*.37,0.);
-      if(st==3.){C*=scan(4,at,.7);gBump=1.2;}
+      if(st==3.){if(C.r>C.b*1.75){vec3 s=scan(1,at,1.);C*=mix(vec3(dot(s,vec3(.3,.6,.1))),s,.5)*(.8+.35*fbm(q*.2+sd*7.));gBump=1.3;}else{C*=blocks(at,px);gBump=1.1;}}
       else if(st==5.){vec3 s=scan(1,at,1.15);C*=mix(vec3(dot(s,vec3(.3,.6,.1))),s,.45);gBump=1.4;}
       else if(light>.5){vec3 s=scan(3,at,1.7);C*=mix(1.,dot(s,vec3(.333)),.45);gBump=.6;}
       else{vec3 s=st<.5?(pick<.55?scan(1,at,1.):scan(0,at,1.)):st<1.5?(pick<.6?scan(8,at,1.):scan(0,at,1.)):(pick<.5?scan(2,at,.28):scan(8,at,1.));
@@ -113,5 +118,5 @@ vec3 s=scan(3,q*.9+id*.37,.6);C*=mix(1.,dot(s,vec3(.4)),.8)*(.82+.36*vn(q*14.)*f
     }else if(st==10.){float g=min(C.r,min(C.g,C.b))/max(C.r,.01);vec3 s=g>.75?scan(6,q,1.):scan(5,q,.62);C*=mix(vec3(dot(s,vec3(.3,.6,.1))),s,.7);gBump=1.4;C*=.78+.44*fbm(q*.8+sd*9.);C=mix(C,vec3(.13,.15,.06),smoothstep(.55,.75,fbm(q*1.3+sd*20.))*.45);}
     else if(st==12.){C*=scan(6,q,1.2)*(.85+.3*vn(q*vec2(1.6,.4)));}
     else{C*=mix(vec3(1.),scan(7,q,.6),.6)*(.75+.5*fbm(q*.35));gR=.9;}`,
-  { scans: true },
+  { scans: true, lib: BLOCKS },
 );
