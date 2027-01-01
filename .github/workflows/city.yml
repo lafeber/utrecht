@@ -172,7 +172,7 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'List of street photos on Mapillary, CC BY-SA 4.0'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" streetviews
 
-  # What the fronts look like in those photos, for scripts/walls.mjs. Needs the branches fronts and streetviews.
+  # What the fronts look like in those photos, for scripts/walls_agree.py. Needs the branches fronts and streetviews.
   walls:
     if: inputs.job == 'walls'
     runs-on: ubuntu-latest

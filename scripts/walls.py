@@ -2,11 +2,11 @@
 
 Usage: MAPILLARY_TOKEN=... python scripts/walls.py <fronts.json> <views.json> <out folder> [how many fronts to try] [part/parts]
 
-Writes seen.json: for every front and photo the main colours in the wall. scripts/walls.mjs makes walls.json of that.
+Writes seen.json: for every front and photo the main colours in the wall. scripts/walls_agree.py makes walls.json of that.
 With a number it also draws sheet-*.jpg, to judge by eye whether the right piece of the right photo was taken.
 """
 
-import json, math, os, random, sys, time, urllib.request
+import io, json, math, os, random, sys, tarfile, time, urllib.request
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 
@@ -214,6 +214,13 @@ def main():
     print(len(by), "photos")
     makers, patches, began = {}, defaultdict(list), time.time()
 
+    box = tarfile.open(f"{out}/walls.tar", "w")
+
+    def named(name, size):
+        q = tarfile.TarInfo(name)
+        q.size = size
+        return q
+
     def load(pic):
         try:
             return pic, fetch(pic)
@@ -242,7 +249,12 @@ def main():
             foot = colours(flat, wall, 0.5, 3.0, H) if H > 5.6 else None
             if few:
                 patches[i].append((flat, wall, top, foot, right[i]))
-            if top or foot:
+            if wall.mean() > 0.2:
+                # the wall alone, without people and cars, at 16 pixels to the metre
+                small = np.where(wall[..., None], flat, 0)
+                size = [max(1, round(q * 16 / PX)) for q in flat.shape[1::-1]]
+                ok, data = cv2.imencode(".webp", cv2.resize(small, size, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 72])
+                box.addfile(named(f"{i}_{pic}.webp", data.size), io.BytesIO(data.tobytes()))
                 d = math.hypot(v[1] - f[1], v[2] - f[2])
                 res.append([i, pic, v[4], v[8], round(d, 1), round(right[i], 2), light, top, foot])
         return res
@@ -265,6 +277,7 @@ def main():
             if k % 200 == 0:
                 print(k, len(seen), round(time.time() - began), "s", flush=True)
             k += 1
+    box.close()
     print("cameras", dict(kinds), "failed", dict(sorted(wrong.items(), key=lambda q: -q[1])[:6]))
     # the front itself goes along, so that the result does not hang on the order of the list
     used = sorted({s[0] for s in seen})
