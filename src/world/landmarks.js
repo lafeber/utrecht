@@ -19,7 +19,16 @@ export const LOOKS = [
 /** The windmill Rijn en Zon; its model is src/props/mill.js, and the block that 3DBAG has for it is left out. */
 export const MILL = { x: 136384, y: 456823, reach: 9 };
 /**
- * Utrecht Centraal, in RD metres, with heights as the game counts them: the floor of the hall, and what the height model
- * says of platforms and tracks where the roof hides them.
+ * Utrecht Centraal, in RD metres, with heights as the game counts them: how far the hall goes, its floor, and what the height model
+says of platforms and tracks where the roof hides them.
  */
-export const STATION = { x0: 135770, x1: 136240, y0: 455540, y1: 456080, deck: 5.78, platform: 0.15, track: -0.78 };
+export const STATION = {
+  x0: 135770,
+  x1: 136240,
+  y0: 455540,
+  y1: 456080,
+  east: 136075,
+  deck: 5.78,
+  platform: 0.15,
+  track: -0.78,
+};

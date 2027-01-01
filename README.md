@@ -46,6 +46,10 @@ node scripts/bake.mjs raw public/city extra
 
 Windows are one flat triangle each, but the shader follows the line of sight into the wall: to the frame, the glass and a room behind it. What sticks out (gables, cornices, awnings, chimneys, dormers) is made by `scripts/city/trim.mjs`, after the age, size and use of each building. The Domtoren is a model of its own in `scripts/city/domtoren.mjs`; stand near it and press F to go up. Buildings whose stone or brick we know are in `LOOKS` in `src/world/landmarks.js`.
 
+Utrecht Centraal is put together in `scripts/city/station.mjs`: 3DBAG has no model of its hall, so the roof comes from the height model, and platforms, stairs and floors from the BGT.
+
+Buses, trams and trains are modelled in `src/props/transit.js` (colours after the real ones, no logos) and follow the timetable: `scripts/lines.mjs` makes `src/assets/lines.json` (workflow **City**, job `lines`). When the doors are open, F steps in; on board one can walk, sit, look from outside with V, and step out at a stop. The code for that is in `src/player/ride.js`.
+
 The names above the shops are real: `scripts/shops.mjs` fetches them from OpenStreetMap (workflow **City**, job `shops`) and `scripts/city/shops.mjs` finds the front each belongs to. Logos are not copied; letters and colours are made up. Where the BAG knows a shop but OpenStreetMap has no name, the board stays empty.
 
 ## Trees, people and traffic

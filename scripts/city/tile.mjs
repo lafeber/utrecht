@@ -63,14 +63,14 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
   const t = terrain(g),
     { L, level, at } = t;
   // --- what lies where: the lowest layer (code, height) and, on bridges, a second one above it
+  const wells = new Uint8Array(N * N); // stairs in the station
+  for (const f of t.station?.stairs ?? []) scan(f.rings, i => (wells[i] = 1));
   const code = new Uint8Array(N * N),
     height = new Float32Array(N * N).fill(HOLE),
     top = new Uint8Array(N * N),
     topH = new Float32Array(N * N).fill(HOLE),
     deck = new Uint8Array(N * N);
   const put = (f, c) => scan(f.rings, i => ((code[i] = c), (height[i] = t.fields[f.level][i])));
-  const wells = new Uint8Array(N * N);
-  for (const f of t.station?.stairs ?? []) scan(f.rings, i => (wells[i] = 1));
   const raise = (f, c) =>
     scan(f.rings, i => {
       if (f.level == 'high') {
@@ -163,6 +163,12 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     const root = Object.values(f.CityObjects).find(o => o.type == 'Building') ?? Object.values(f.CityObjects)[0],
       flat = (root.geometry ?? []).find(q => String(q.lod) == '0'),
       rings = flat ? flat.boundaries.map(s => s.map(r => r.map(i => V[i]))) : [];
+    // what the register calls a building there is the box around a flight of stairs
+    let all = 0,
+      onStairs = 0;
+    if (t.station) for (const r of rings) scan(r, i => (all++, (onStairs += wells[i])));
+    const gone = onStairs > all * 0.4 && all > 0;
+    if (gone) return { f, V, root, rings: [], gone };
     for (const r of rings) scan(r, i => (foot[i] = 1));
     feet.push(rings);
     // how high the building reaches above each spot
@@ -663,8 +669,8 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
         .filter(s => Math.abs(s.x) < H + 40 && Math.abs(s.y) < H + 40),
       own.map(o => o.rings),
     );
-  for (const [k, { f, V, root, rings, lines }] of own.entries()) {
-    if (seen.has(f.id)) continue;
+  for (const [k, { f, V, root, rings, lines, gone }] of own.entries()) {
+    if (gone || seen.has(f.id)) continue;
     seen.add(f.id);
     const r = rings[0]?.[0] ?? V;
     let x = 0,

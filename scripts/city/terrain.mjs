@@ -177,7 +177,7 @@ export function terrain(g) {
     for (const f of L(n)) {
       if (f.level == 'low') scan(f.rings, i => (low[i] = f.p.type == 'steiger' ? HOLE : dtm[i]));
       if (f.level == 'stair') scan(f.rings, i => (stair[i] = dtm[i]));
-      if (f.level != 'street') cut(f);
+      if (f.level != 'street' && f.level != 'high') cut(f);
     }
   for (const f of L('scheiding_vlak')) if (f.p.type != 'kademuur' || f.level == 'low') cut(f);
   // whatever else lies deep beside the water does not belong to the street either
@@ -199,8 +199,7 @@ export function terrain(g) {
   else low.fill(level + 0.45);
   if (lowKnown) climbable(L('wegdeel').filter(isStair), stair, street, low, lowMask);
   if (station) {
-    station.deep = distance(i => !station.raw[i]);
-    climb(station, street, stair, station.deep);
+    climb(station, street, stair);
   }
   fillHoles(stair);
   const soft = Float32Array.from(street);

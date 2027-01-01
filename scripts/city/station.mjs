@@ -4,6 +4,11 @@ import earcut from 'earcut';
 import { STATION } from '../../src/world/landmarks.js';
 import { distance, field, fillHoles, HOLE, N, sample, scan } from './grid.mjs';
 
+const index = (x, y) => {
+  const c = Math.floor((x + N / 4) * 2),
+    r = Math.floor((N / 4 - y) * 2);
+  return c < 0 || r < 0 || c >= N || r >= N ? -1 : r * N + c;
+};
 const median = a => a.sort((x, y) => x - y)[Math.floor((a.length - 1) / 2)],
   spot = i => [((i % N) + 0.5) / 2 - N / 4, N / 4 - (Math.floor(i / N) + 0.5) / 2],
   isStair = f => /trap/.test(f.p.functie || ''),
@@ -38,6 +43,7 @@ const inBox = (g, f) => {
 /** Before the heights are worked out: flattens platforms and tracks, and finds what lies a floor higher. */
 export function prepare(g, L) {
   const { dtm, dsm } = g,
+    seen = Float32Array.from(dtm), // before anything is made up
     platform = new Uint8Array(N * N);
   for (const f of L('kunstwerkdeel_vlak')) {
     if (f.p.type != 'perron') continue;
@@ -56,23 +62,23 @@ export function prepare(g, L) {
     scan(f.rings, i => dtm[i] == HOLE && !platform[i] && (dtm[i] = h));
   }
   const high = field(STATION.deck),
+    floors = new Uint8Array(N * N),
     stairs = [];
   for (const name of ['wegdeel', 'overbruggingsdeel'])
     for (const f of L(name)) {
-      if (!(f.lev >= 1 || (isStair(f) && f.level == 'stair')) || !inBox(g, f)) continue;
+      // stairs to the tunnel below the tracks stay as they are
+      if (!(+f.p.relatieve_hoogteligging >= 1) || !inBox(g, f)) continue;
       let cells = 0,
         known = 0;
-      scan(f.rings, i => (cells++, dtm[i] != HOLE && known++));
+      scan(f.rings, i => (cells++, seen[i] != HOLE && known++));
+      // a small one that the scan did not see is a flight, or a landing between two
       if (isStair(f) || (cells < 130 && known < cells * 0.3)) {
-        if (known < cells * 0.3) {
-          f.level = 'stair';
-          f.lev = 0;
-          stairs.push(f);
-        }
+        if (known < cells * 0.3) stairs.push(f);
         continue;
       }
       f.level = 'high';
       scan(f.rings, i => {
+        floors[i] = 1;
         if (dtm[i] > 3.5 && dtm[i] < 8) high[i] = dtm[i];
         if (dtm[i] > 3) dtm[i] = HOLE;
       });
@@ -93,37 +99,86 @@ export function prepare(g, L) {
         ? 1
         : 0;
   }
-  return { platform, high, stairs, raw };
+  // the register does not know the floor of the hall itself: it lies below the roof, as far as there are tracks
+  const roof = keep(swell(swell(swell(raw, 2.5), -5.5), 3), 3000),
+    inner = distance(i => !roof[i]),
+    rails = new Uint8Array(N * N);
+  for (const f of L('wegdeel')) if (/spoorbaan/.test(f.p.functie ?? '')) scan(f.rings, i => (rails[i] = 1));
+  const byRails = distance(i => rails[i] || platform[i]),
+    hall = keep(
+      roof.map((v, i) => (v && inner[i] > 3 && byRails[i] < 7 && spot(i)[0] + g.cx < STATION.east ? 1 : 0)),
+      2000,
+    );
+  outlines(hall, 1.2).forEach((ring, k) => {
+    scan([ring], i => (floors[i] = 1));
+    (g.layers.wegdeel ??= []).push({ id: `hall${k}`, p: { functie: 'voetpad' }, lev: 1, level: 'high', rings: [ring] });
+  });
+  return { platform, high, floors, stairs: joined(g, stairs), raw, inner };
 }
 
-/** After the street is known: stairs from the platforms up to the hall. */
-export function climb(S, street, stair, hallDeep) {
-  const at = new Map();
-  S.stairs.forEach((f, k) => scan(f.rings, i => at.set(i, k)));
-  const done = new Set();
-  for (const s of at.keys()) {
-    if (done.has(s)) continue;
-    const part = [s];
-    done.add(s);
-    for (let k = 0; k < part.length; k++)
-      for (let r = -2; r <= 2; r++)
-        for (let c = -2; c <= 2; c++) {
-          const j = part[k] + r * N + c;
-          if (at.has(j) && !done.has(j)) {
-            done.add(j);
-            part.push(j);
-          }
+/**
+ * The BGT draws every flight, landing and escalator by itself. Together they are one way down: a straight slope, as long
+ * and as wide as all of them. Replaces them in the list of roads.
+ */
+function joined(g, stairs) {
+  const m = new Uint8Array(N * N);
+  for (const f of stairs) scan(f.rings, i => (m[i] = 1));
+  const wide = swell(m, 2.9),
+    seen = new Uint8Array(N * N),
+    out = [];
+  for (let s = 0; s < m.length; s++) {
+    if (!m[s] || seen[s]) continue;
+    const all = [s];
+    seen[s] = 1;
+    for (let k = 0; k < all.length; k++)
+      for (const j of [all[k] - 1, all[k] + 1, all[k] - N, all[k] + N])
+        if (j >= 0 && j < m.length && wide[j] && !seen[j]) {
+          seen[j] = 1;
+          all.push(j);
         }
+    const part = all.filter(i => m[i]);
+    if (part.length < 40) continue;
+    const [c, u, along] = axis(part),
+      v = [-u[1], u[0]],
+      across = part.map(i => {
+        const p = spot(i);
+        return (p[0] - c[0]) * v[0] + (p[1] - c[1]) * v[1];
+      }),
+      [a0, a1, b0, b1] = [Math.min(...along), Math.max(...along), Math.min(...across), Math.max(...across)],
+      at = (a, b) => [c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b];
+    out.push({
+      id: `stairs${Math.round(c[0] + g.cx)}_${Math.round(c[1] + g.cy)}`,
+      p: { functie: 'voetpad op trap' },
+      lev: 0,
+      level: 'stair',
+      rings: [[at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)]],
+    });
+  }
+  const gone = new Set(stairs);
+  g.layers.wegdeel = g.layers.wegdeel.filter(f => !gone.has(f)).concat(out);
+  return out;
+}
+
+/** After the street is known: how high those slopes are. */
+export function climb(S, street, stair) {
+  for (const f of S.stairs) {
+    const part = [];
+    scan(f.rings, i => part.push(i));
     if (part.length < 20) continue;
     const [, , along] = axis(part),
       lo = Math.min(...along),
       hi = Math.max(...along);
     // the upper end is the one deeper inside the hall
-    let tilt = 0;
-    part.forEach((i, k) => (tilt += (along[k] - (lo + hi) / 2) * hallDeep[i]));
+    const end = want => {
+      const v = part.filter((_, k) => Math.abs(along[k] - want) < 2).map(i => S.inner[i]);
+      return v.reduce((a, b) => a + b, 0) / (v.length || 1);
+    };
+    const tilt = end(hi) - end(lo),
+      last = part.filter((_, k) => Math.abs(along[k] - (tilt > 0 ? hi : lo)) < 0.6).map(spot);
+    f.up = [0, 1].map(k => last.reduce((a, p) => a + p[k], 0) / last.length);
     part.forEach((i, k) => {
       const q = (along[k] - lo) / (hi - lo || 1),
-        t = Math.max(0, Math.min(1, (tilt > 0 ? q : 1 - q) * 1.08 - 0.04));
+        t = Math.max(0, Math.min(1, (tilt > 0 ? q : 1 - q) * 1.06 - 0.03));
       stair[i] = street[i] + (STATION.deck - street[i]) * t;
     });
   }
@@ -367,7 +422,7 @@ export function build({ g, S, built, roof, foot, parts, H, B, behind, clipStairs
     }
     const h = (x, y) => sample(wave, x, y);
     for (const ring of outlines(hall, 1.2)) {
-      slab(ring, h, 0.85, WHITE, [0.62, 0.63, 0.63], 4);
+      slab(ring, h, 0.85, WHITE, [0.9, 0.9, 0.89], 4);
       // posts along the edge, where the glass front is
       ring.forEach((p, i) => {
         const q = ring[(i + 1) % ring.length],
@@ -377,7 +432,7 @@ export function build({ g, S, built, roof, foot, parts, H, B, behind, clipStairs
         for (let d = 2; d < l; d += 4) {
           const x = p[0] + ((q[0] - p[0]) * d) / l - n[0] * 1.2,
             y = p[1] + ((q[1] - p[1]) * d) / l - n[1] * 1.2;
-          post(x, y, STATION.deck, h(x, y) - 0.8, 0.09, GREY);
+          if (S.floors[index(x, y)]) post(x, y, STATION.deck, h(x, y) - 0.8, 0.09, GREY);
         }
       });
     }
@@ -409,7 +464,7 @@ export function build({ g, S, built, roof, foot, parts, H, B, behind, clipStairs
         d = ws[0][1],
         x = m[0] + u[0] * d + v[0] * w,
         y = m[1] + u[1] * d + v[1] * w,
-        i = Math.floor((N / 4 - y) * 2) * N + Math.floor((x + N / 4) * 2);
+        i = index(x, y);
       if (!hall[i] || room[i] < 1.2) continue;
       const top = sample(wave, x, y) - 0.8;
       post(x, y, f.platform, top - 3.2, 0.26, WHITE);
@@ -419,7 +474,7 @@ export function build({ g, S, built, roof, foot, parts, H, B, behind, clipStairs
         [-1, 1],
         [-1, -1],
       ])
-        if (here(x, y))
+        if (here(x, y) && hall[index(x + a * 3.1, y + b * 3.1)])
           bar([x, y, top - 3.3], [x + a * 3.1, y + b * 3.1, sample(wave, x + a * 3.1, y + b * 3.1) - 0.8], 0.1, WHITE);
     }
   }
@@ -451,6 +506,30 @@ export function build({ g, S, built, roof, foot, parts, H, B, behind, clipStairs
         );
       });
   }
+  // railings round the stairs, open where one steps on
+  for (const { rings, up } of S.stairs) {
+    if (!up) continue;
+    const r = rings[0],
+      side = r.map((p, i) => [p, r[(i + 1) % r.length]]),
+      gap = ([p, q]) => Math.hypot((p[0] + q[0]) / 2 - up[0], (p[1] + q[1]) / 2 - up[1]),
+      open = Math.min(...side.map(gap));
+    for (const s of side) {
+      if (gap(s) == open) continue;
+      const [p, q] = s,
+        l = Math.hypot(q[0] - p[0], q[1] - p[1]),
+        n = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l],
+        k = Math.max(1, Math.round(l / 1.6)),
+        at = t => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      for (let i = 0; i < k; i++) {
+        const [a, b] = [at(i / k), at((i + 1) / k)];
+        if (!here(...a) || !S.floors[index(a[0] + n[0], a[1] + n[1])] || !S.floors[index(b[0] + n[0], b[1] + n[1])])
+          continue;
+        post(...a, STATION.deck, STATION.deck + 1.05, 0.03, GREY);
+        for (const h of [0.35, 0.7, 1.05])
+          bar([...a, STATION.deck + h], [...b, STATION.deck + h], h > 1 ? 0.035 : 0.015, GREY);
+      }
+    }
+  }
   // --- roofs over the platforms outside the hall, flat, on a row of posts
   const low = new Uint8Array(N * N),
     byPlatform = distance(i => S.platform[i]);
@@ -475,7 +554,7 @@ export function build({ g, S, built, roof, foot, parts, H, B, behind, clipStairs
     for (let d = Math.ceil(Math.min(...along) / 9) * 9; d < Math.max(...along); d += 9) {
       const x = m[0] + u[0] * d,
         y = m[1] + u[1] * d,
-        i = Math.floor((N / 4 - y) * 2) * N + Math.floor((x + N / 4) * 2);
+        i = index(x, y);
       if (canopy[i] && room[i] > 1) post(x, y, f.platform, g.dsm[i] - 0.2, 0.13, [0.3, 0.33, 0.36]);
     }
   }
