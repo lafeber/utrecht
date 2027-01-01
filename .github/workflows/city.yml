@@ -8,9 +8,6 @@ on:
         type: choice
         options: [city, scans, sample, life, shops, lines, streetviews, walls]
         default: city
-      few:
-        description: With walls, try only this many fronts and draw them
-        default: ''
   push:
     branches: [main]
     paths:
@@ -172,14 +169,32 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'List of street photos on Mapillary, CC BY-SA 4.0'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" streetviews
 
-  # What the fronts look like in those photos, for scripts/walls_agree.py. Needs the branches fronts and streetviews.
+  # What is in those photos: wall, window, sky, tree. The first step of scripts/walls. Needs the branches fronts and streetviews.
   walls:
     if: inputs.job == 'walls'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
       matrix:
-        part: ${{ fromJSON(inputs.few && '["0/1"]' || '["0/12","1/12","2/12","3/12","4/12","5/12","6/12","7/12","8/12","9/12","10/12","11/12"]') }}
+        part:
+          [
+            '0/16',
+            '1/16',
+            '2/16',
+            '3/16',
+            '4/16',
+            '5/16',
+            '6/16',
+            '7/16',
+            '8/16',
+            '9/16',
+            '10/16',
+            '11/16',
+            '12/16',
+            '13/16',
+            '14/16',
+            '15/16',
+          ]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -188,9 +203,8 @@ jobs:
       - run: |
           git fetch -q --depth 1 origin fronts && git show FETCH_HEAD:fronts.json > fronts.json
           git fetch -q --depth 1 origin streetviews && git show FETCH_HEAD:views.json > views.json
-      - run: python -u scripts/walls.py fronts.json views.json "walls/part-${PART%/*}" "$FEW" "$PART"
+      - run: python -u scripts/walls/look.py fronts.json views.json "walls/part-${PART%/*}" "$PART"
         env:
-          FEW: ${{ inputs.few }}
           PART: ${{ matrix.part }}
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
       - uses: actions/upload-artifact@v4
@@ -208,9 +222,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: walls, pattern: walls-*, merge-multiple: true }
       - run: |
-          b="walls${FEW:+-test}"
+          b=walls-look
           cd walls && git init -q -b "$b" && git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Colours of walls in street photos on Mapillary, CC BY-SA 4.0, makers in makers.json'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'What is in street photos on Mapillary, CC BY-SA 4.0, makers in cameras.json'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$b"
-        env:
-          FEW: ${{ inputs.few }}

@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { pack, VERSION } from '../src/world/format.js';
 import { Photos } from './city/photo.mjs';
 import { bake } from './city/tile.mjs';
+import { Walls } from './city/walls.mjs';
 
 const [raw, out, extra] = process.argv.slice(2);
 await mkdir(out, { recursive: true });
@@ -27,6 +28,7 @@ if (extra) {
     }
 }
 const shops = JSON.parse(await readFile(new URL('data/shops.json', import.meta.url), 'utf8')).list;
+const walls = new Walls(JSON.parse(await readFile(new URL('data/walls.json', import.meta.url), 'utf8')).list);
 const fronts = [];
 let bytes = 0;
 for (const name of names) {
@@ -34,7 +36,7 @@ for (const name of names) {
   try {
     const [tx, ty] = name.split('_').map(Number);
     if (extra) await photos.around(tx, ty);
-    const { near, far: f, faces } = bake(raw, tx, ty, extra ? photos : null, uses, shops),
+    const { near, far: f, faces } = bake(raw, tx, ty, extra ? photos : null, uses, shops, walls),
       z = gzipSync(near, { level: 9 });
     heights[name] = Math.round(f.y * 100) / 100;
     fronts.push(...faces.map(q => q.map((v, i) => (i ? Math.round(v * 1000) / 1000 : v))));

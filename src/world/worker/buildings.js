@@ -201,7 +201,7 @@ export function finishWalls(S, B, ground, gate = () => null) {
     S.groups?.push({ W, H, base, n, at: u => at(u), u0, eave, y1: Math.max(...walls.map(w => w.y1)), walls, street });
     const group = S.groups?.at(-1);
     for (const w of walls) {
-      const par = [W, H, S.wall, S.style + (street ? 16 : 0) + use * 32, S, B, base ?? 0];
+      const par = [W, H, S.wall, S.style + (street ? 16 : 0) + use * 32 + (S.plaster ? 128 : 0), S, B, base ?? 0];
       const open = y0 < foot + 0.6 ? passages(w, at, n, gate) : [];
       if (open.length && group) group.open = true;
       if (!open.length) emit({ ...w, u0 }, ...par);
