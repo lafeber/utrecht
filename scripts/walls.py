@@ -1,26 +1,27 @@
 """Looks up the fronts of the city in open street photos and notes which colours they have.
 
-Usage: MAPILLARY_TOKEN=... python scripts/walls.py <fronts.json> <views.json> <out folder> [how many fronts to try]
+Usage: MAPILLARY_TOKEN=... python scripts/walls.py <fronts.json> <views.json> <out folder> [how many fronts to try] [part/parts]
 
 Writes seen.json: for every front and photo the main colours in the wall. scripts/walls.mjs makes walls.json of that.
 With a number it also draws sheet-*.jpg, to judge by eye whether the right piece of the right photo was taken.
 """
 
-import base64, json, math, os, random, sys, time, urllib.request
-from collections import defaultdict
+import json, math, os, random, sys, time, urllib.request
+from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import numpy as np
-from mapbox_vector_tile import decode
+import torch
 from scipy.spatial import cKDTree
+from transformers import AutoImageProcessor, UperNetForSemanticSegmentation
 
 SINCE, FAR, SLANT, MOST = 201700, 32, math.cos(math.radians(68)), 6
 EYE = 2.0  # how high a camera is above the street, m
 PX = 24  # pixels per metre in the straightened wall
-# what may stand in front of a wall, in the words of Mapillary
-BEFORE = ("nature--", "object--vehicle", "human--", "animal--", "object--sign", "object--banner", "object--street-light",
-          "object--support", "object--traffic", "construction--flat", "void--", "marking--")  # fmt: skip
+# tells building, window, tree, sky and so on apart; open, MIT
+MODEL = "openmmlab/upernet-convnext-tiny"
+STONE = (0, 1, 25, 48)  # wall, building, house, skyscraper in the words of ADE20K
 
 
 def choose(fronts, views):
@@ -78,6 +79,7 @@ def choose(fronts, views):
 
 
 TOKEN = os.environ["MAPILLARY_TOKEN"]
+READ, NET = AutoImageProcessor.from_pretrained(MODEL), UperNetForSemanticSegmentation.from_pretrained(MODEL).eval()
 
 
 def ask(url, secret=True):
@@ -97,23 +99,16 @@ def fetch(pic):
     if "thumb_1024_url" not in info or "computed_rotation" not in info:
         return None
     img = cv2.imdecode(np.frombuffer(ask(info["thumb_1024_url"], False), np.uint8), cv2.IMREAD_COLOR)
-    what = json.loads(ask(base + "/detections?fields=value,geometry")).get("data", [])
-    h, w = img.shape[:2]
-    built, before = np.zeros((h, w), np.uint8), np.zeros((h, w), np.uint8)
-    for d in what:
-        house = d["value"].startswith("construction--structure--building")
-        if not house and not d["value"].startswith(BEFORE):
-            continue
-        for layer in decode(base64.b64decode(d["geometry"]), default_options={"y_coord_down": True}).values():
-            e = layer["extent"]
-            for f in layer["features"]:
-                g = f["geometry"]
-                for poly in [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]:
-                    if g["type"] not in ("Polygon", "MultiPolygon"):
-                        continue
-                    rings = [np.round(np.array(r) * [w / e, h / e]).astype(np.int32) for r in poly]
-                    cv2.fillPoly(built if house else before, rings, 255)
-    return img, built, cv2.dilate(before, np.ones((5, 5))), info
+    return img, info
+
+
+def stone(img):
+    """Which pixels are wall, and not window, tree, sky, sign, car or person."""
+    x = READ(images=cv2.cvtColor(img, cv2.COLOR_BGR2RGB), size={"shortest_edge": 512}, return_tensors="pt")
+    with torch.inference_mode():
+        a = NET(**x).logits[0].float()
+    a = torch.nn.functional.interpolate(a[None], img.shape[:2], mode="bilinear")[0].argmax(0).numpy()
+    return cv2.erode(np.isin(a, STONE).astype(np.uint8), np.ones((3, 3)))
 
 
 def project(P, info, w, h):
@@ -147,7 +142,7 @@ def project(P, info, w, h):
 
 def straight(front, view, got):
     """The wall as if seen from right in front of it, and which of its pixels are really wall."""
-    img, built, before, info = got
+    img, built, info = got
     h, w = img.shape[:2]
     _, x, y, nx, ny, W, H = front[:7]
     H = min(H, 14)
@@ -161,8 +156,16 @@ def straight(front, view, got):
     u, v = np.nan_to_num(u, nan=-9), np.nan_to_num(v, nan=-9)
     ok = (u >= 0) & (v >= 0) & (u < w - 1) & (v < h - 1)
     flat = cv2.remap(img, u, v, cv2.INTER_AREA)
-    wall = ok & (cv2.remap(built, u, v, cv2.INTER_NEAREST) > 0) & (cv2.remap(before, u, v, cv2.INTER_NEAREST) == 0)
-    return flat, wall, ok
+    return flat, ok & (cv2.remap(built, u, v, cv2.INTER_NEAREST) > 0), ok
+
+
+def level(flat, ok):
+    """How much of the lines runs level or upright, 0..1: low where the photo does not lie as it says it does."""
+    g = cv2.GaussianBlur(cv2.cvtColor(flat, cv2.COLOR_BGR2GRAY).astype(np.float32), (0, 0), 1.5)
+    x, y = cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)
+    m = np.hypot(x, y) * (cv2.erode(ok.astype(np.uint8), np.ones((9, 9))) > 0)
+    a = np.degrees(np.arctan2(y, x)) % 90
+    return float(m[(a < 6) | (a > 84)].sum() / max(m.sum(), 1e-6))
 
 
 LIN = np.array([(i / 255 / 12.92) if i / 255 < 0.04045 else ((i / 255 + 0.055) / 1.055) ** 2.4 for i in range(256)])
@@ -205,47 +208,54 @@ def main():
     for i, take in todo:
         for v in take:
             by[v[0]].append((i, v))
+    part, parts = (int(q) for q in (sys.argv[5] if len(sys.argv) > 5 else "0/1").split("/"))
+    by = {p: by[p] for p in sorted(by)[part::parts]}
     print(len(by), "photos")
     makers, patches, began = {}, defaultdict(list), time.time()
 
-    def one(pic):
-        res = []
+    def load(pic):
         try:
-            got = fetch(pic)
-            if got is None:
-                return pic, None, res
-            h, w = got[0].shape[:2]
-            # the light in the whole photo: what a grey thing would look like
-            light = [round(float((LIN[got[0][..., j]] ** 4).mean() ** 0.25), 4) for j in (2, 1, 0)]
-            for i, v in by[pic]:
-                f = fronts[i]
-                flat, wall, ok = straight(f, v, got)
-                H = f[6]
-                top = colours(flat, wall, 3.6 if H > 5.6 else 0.6, H - 0.4, H)
-                foot = colours(flat, wall, 0.5, 3.0, H) if H > 5.6 else None
-                if few:
-                    patches[i].append((flat, wall, top, foot, pic))
-                if top or foot:
-                    d = math.hypot(v[1] - f[1], v[2] - f[2])
-                    res.append([i, pic, v[4], v[8], round(d, 1), light, top, foot])
-            return pic, info_of(got), res
+            return pic, fetch(pic)
         except Exception as e:
-            return pic, repr(e)[:90].replace(TOKEN, "***"), res
+            return pic, repr(e)[:90].replace(TOKEN, "***")
 
-    def info_of(got):
-        return got[3].get("creator", {}).get("username", "?"), got[3].get("camera_type")
+    def measure(pic, got):
+        res = []
+        h, w = got[0].shape[:2]
+        # the light in the whole photo: what a grey thing would look like
+        light = [round(float((LIN[got[0][..., j]] ** 4).mean() ** 0.25), 4) for j in (2, 1, 0)]
+        got = got[0], stone(got[0]), got[1]
+        for i, v in by[pic]:
+            f = fronts[i]
+            flat, wall, ok = straight(f, v, got)
+            H, right = f[6], level(flat, ok)
+            top = colours(flat, wall, 3.6 if H > 5.6 else 0.6, H - 0.4, H)
+            foot = colours(flat, wall, 0.5, 3.0, H) if H > 5.6 else None
+            if few:
+                patches[i].append((flat, wall, top, foot, right))
+            if top or foot:
+                d = math.hypot(v[1] - f[1], v[2] - f[2])
+                res.append([i, pic, v[4], v[8], round(d, 1), round(right, 2), light, top, foot])
+        return res
 
     seen, wrong, kinds = [], defaultdict(int), defaultdict(int)
     with ThreadPoolExecutor(12) as pool:
-        for k, (pic, who, res) in enumerate(pool.map(one, by)):
-            if isinstance(who, tuple):
-                makers[pic] = who[0]
-                kinds[str(who[1])] += 1
+        ahead, rest, k = deque(), iter(by), 0
+        while True:
+            while len(ahead) < 40 and (pic := next(rest, None)):
+                ahead.append(pool.submit(load, pic))
+            if not ahead:
+                break
+            pic, got = ahead.popleft().result()
+            if isinstance(got, tuple):
+                makers[pic] = got[1].get("creator", {}).get("username", "?")
+                kinds[str(got[1].get("camera_type"))] += 1
+                seen += measure(pic, got)
             else:
-                wrong[str(who)] += 1
-            seen += res
-            if k % 500 == 0:
+                wrong[str(got)] += 1
+            if k % 200 == 0:
                 print(k, len(seen), round(time.time() - began), "s", flush=True)
+            k += 1
     print("cameras", dict(kinds), "failed", dict(sorted(wrong.items(), key=lambda q: -q[1])[:6]))
     # the front itself goes along, so that the result does not hang on the order of the list
     used = sorted({s[0] for s in seen})
@@ -256,15 +266,16 @@ def main():
         rows = []
         for i, _ in todo[page : page + 10]:
             row = np.full((200, 1500, 3), 60, np.uint8)
-            cv2.putText(row, f"{i} {fronts[i][7]}", (4, 196), 0, 0.45, (255, 255, 255), 1)
+            cv2.putText(row, f"{i} {fronts[i][7]}", (100, 197), 0, 0.45, (255, 255, 255), 1)
             x = 4
-            for flat, wall, top, foot, _ in patches[i][:6]:
+            for flat, wall, top, foot, right in patches[i][:6]:
                 s = min(170 / flat.shape[0], 200 / flat.shape[1])
                 small = cv2.resize(flat, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
                 hide = cv2.resize(wall.astype(np.uint8), small.shape[1::-1], interpolation=cv2.INTER_NEAREST) == 0
                 small[hide] = small[hide] // 3 + np.array([90, 0, 90], np.uint8)
                 h, w = small.shape[:2]
                 row[2 : 2 + h, x : x + w] = small
+                cv2.putText(row, f"{right:.2f}", (x + 2, 184), 0, 0.4, (0, 255, 255), 1)
                 for q, part in enumerate((top, foot)):
                     y = 2
                     for share, *rgb in part[1] if part else []:
