@@ -4,7 +4,7 @@ import { focus, game, origin } from './state.js';
 import { camera } from './render/engine.js';
 import { relight, setClock, skyReady } from './render/sky.js';
 import { level, setLevel } from './render/quality.js';
-import { floor, stream, tiles } from './world/tiles.js';
+import { floor, settled, stream } from './world/tiles.js';
 import { cost, summary } from './ui/meter.js';
 
 // over the streets from the Domplein to the Neude and on to the Janskerkhof, found with the raster of the city
@@ -112,12 +112,7 @@ export async function measure(pictures, advance, draw) {
   const ready = async () => {
     for (;;) {
       stream();
-      const near = [...tiles.values()].filter(
-        t =>
-          Math.abs((t.tx + 0.5) * 200 - focus.x - origin.x) < 300 &&
-          Math.abs((t.ty + 0.5) * 200 + focus.z - origin.y) < 300,
-      );
-      if (near.length > 3 && near.every(t => t.state == 'ok' || t.state == 'error')) return;
+      if (settled) return;
       await new Promise(r => setTimeout(r, 100));
     }
   };

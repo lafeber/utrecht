@@ -29,6 +29,7 @@ for (const level of Object.keys(LIMIT)) {
   rows.push(
     `| ${level} | ${r.calls} (${r.callsMax}) | ${(r.triangles / 1e6).toFixed(1)} M (${(r.trianglesMax / 1e6).toFixed(1)} M) | ${LIMIT[level][0]}, ${LIMIT[level][1]} M | ${bad ? 'too much' : 'fine'} |`,
   );
+  console.log(rows.at(-1));
   await page.close();
 }
 await browser.close();

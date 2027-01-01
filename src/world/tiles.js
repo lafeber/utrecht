@@ -184,6 +184,8 @@ function drop(t) {
   reap(t);
   tiles.delete(key(t.tx, t.ty));
 }
+/** Whether everything that should be there now is there. */
+export let settled = false;
 export function stream() {
   const [x, y] = toRD(focus.x, focus.z),
     cx = Math.floor(x / T),
@@ -210,6 +212,7 @@ export function stream() {
       w.busy = n;
       w.postMessage({ tx: n.tx, ty: n.ty, bases, city });
     }
+  settled = want.every(v => /ok|error/.test(tiles.get(key(v[1], v[2])).state));
   const first = want.slice(0, 9).filter(v => tiles.get(key(v[1], v[2]))?.state == 'ok').length;
   if (game.mode == 'title') $('load').textContent = first < 9 ? `${tr('Loading the city…')} ${first}/9` : '';
 }
