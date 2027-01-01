@@ -6,7 +6,7 @@ on:
       job:
         description: What to make
         type: choice
-        options: [city, scans, sample, life]
+        options: [city, scans, sample, life, shops]
         default: city
   push:
     branches: [main]
@@ -101,3 +101,19 @@ jobs:
           cd life && git init -q -b life && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Trees, leaves, skies and lines'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" life
+
+  # Shops and cafes from OpenStreetMap.
+  shops:
+    if: inputs.job == 'shops'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir shops && node scripts/shops.mjs shops/shops.json
+      - run: |
+          cd shops && git init -q -b shops && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Shops and cafes from OpenStreetMap'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shops
