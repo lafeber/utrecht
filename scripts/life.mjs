@@ -68,10 +68,11 @@ for (const n of [1, 2, 3, 4, 5, 9, 10, 14, 16, 18, 22, 23, 24, 25, 29, 21, 8]) {
     );
     const f = k => `${tmp}/${readdirSync(tmp).find(v => v.includes(k))}`,
       a = await sharp(f('Opacity')).resize(1024, 1024, { fit: 'fill' }).greyscale().raw().toBuffer();
-    await sharp(f('Color'))
-      .resize(1024, 1024, { fit: 'fill' })
-      .removeAlpha()
-      .joinChannel(a, { raw: { width: 1024, height: 1024, channels: 1 } })
+    // first the colours alone: sharp would take the new channel away again with the old one
+    const c = await sharp(f('Color')).resize(1024, 1024, { fit: 'fill' }).removeAlpha().raw().toBuffer(),
+      raw = { width: 1024, height: 1024 };
+    await sharp(c, { raw: { ...raw, channels: 3 } })
+      .joinChannel(a, { raw: { ...raw, channels: 1 } })
       .webp({ quality: 88 })
       .toFile(`${out}/${id}.webp`);
   } catch (e) {
