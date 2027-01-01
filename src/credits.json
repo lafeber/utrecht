@@ -39,6 +39,20 @@
           "changes": "Tells which buildings hold a shop, a cafe or an office."
         },
         {
+          "name": "Bomenkaart (tree map)",
+          "by": "Gemeente Utrecht",
+          "url": "https://data.overheid.nl/",
+          "licence": "CC0 1.0",
+          "changes": "Kind and year of planting of the trees in the streets, brought back to eight kinds."
+        },
+        {
+          "name": "GTFS timetable",
+          "by": "OVapi and the public transport companies",
+          "url": "https://gtfs.ovapi.nl/",
+          "licence": "CC0 1.0",
+          "changes": "Routes and departures of one weekday: buses, trams and trains."
+        },
+        {
           "name": "PDOK Locatieserver",
           "by": "Kadaster",
           "url": "https://www.pdok.nl/",
@@ -182,6 +196,69 @@
           "url": "https://polyhaven.com/a/qwantani_night_puresky",
           "licence": "CC0 1.0",
           "changes": "Brightest light cut off, made smaller."
+        },
+        {
+          "name": "bark brown 02",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/bark_brown_02",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "bark platanus",
+          "by": "Dimitrios Savva",
+          "url": "https://polyhaven.com/a/bark_platanus",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "forest leaves 02",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/forest_leaves_02",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "snow 02",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/snow_02",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "qwantani sunrise puresky",
+          "by": "Greg Zaal, Jarod Guest",
+          "url": "https://polyhaven.com/a/qwantani_sunrise_puresky",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller and turned into one picture."
+        },
+        {
+          "name": "qwantani dusk 2 puresky",
+          "by": "Greg Zaal, Jarod Guest",
+          "url": "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller and turned into one picture."
+        },
+        {
+          "name": "kloofendal overcast puresky",
+          "by": "Greg Zaal",
+          "url": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller and turned into one picture."
+        },
+        {
+          "name": "kloofendal misty morning puresky",
+          "by": "Greg Zaal",
+          "url": "https://polyhaven.com/a/kloofendal_misty_morning_puresky",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller and turned into one picture."
+        },
+        {
+          "name": "LeafSet series",
+          "by": "Lennart Demes, ambientCG",
+          "url": "https://ambientcg.com/list?q=LeafSet",
+          "licence": "CC0 1.0",
+          "changes": "Leaves of eight sets put together into twigs."
         }
       ]
     },

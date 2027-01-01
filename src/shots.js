@@ -14,6 +14,9 @@ import { drawFloats, gather, stepFloats } from './water/float.js';
 import { updateWater } from './water/index.js';
 import { splash, updateSplash } from './water/splash.js';
 import { U } from './render/uniforms.js';
+import { updateLitter } from './props/litter.js';
+import { updateScatter } from './props/scatter.js';
+import { updateTrees } from './props/trees.js';
 import { people } from './people.js';
 
 export async function takeShot(name) {
@@ -46,6 +49,10 @@ export async function takeShot(name) {
     camera.position.y += y;
     camera.lookAt(...at([shot.to[0], shot.to[1], shot.to[2] + y]));
   }
+  updateTrees(true);
+  updateScatter(true);
+  U.season.value = shot.season ?? 0;
+  updateLitter(true);
   random.reset();
   for (let i = 0; i < 240; i++) people(1 / 30);
   // the water: let it settle, and throw something in if the view asks for it

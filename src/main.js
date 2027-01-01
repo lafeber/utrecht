@@ -16,6 +16,9 @@ import { beyond } from './world/beyond.js';
 import { far, loadFar, updateFar } from './world/far.js';
 import { T } from './config.js';
 import { cls, floor, free, radius, stream, tiles } from './world/tiles.js';
+import { updateLitter } from './props/litter.js';
+import { updateScatter } from './props/scatter.js';
+import { updateTrees } from './props/trees.js';
 import { people } from './people.js';
 import { carillon } from './audio.js';
 import { PLACES } from './places.js';
@@ -121,6 +124,9 @@ function frame(now) {
     }
   }
   people(dt);
+  updateTrees();
+  updateScatter();
+  updateLitter();
   updateWater(dt, focus.x, focus.z, h => stepFloats(h, P.swim ? P : null));
   if ((tF -= dt) < 0) {
     tF = 1;

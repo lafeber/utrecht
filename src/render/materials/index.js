@@ -46,6 +46,14 @@ export const mats = {
     `if(C.g>C.r*1.05){float a=vn(vL.xy*7.+vL.z*5.3),b=vn(vL.zy*8.1+vL.x*4.7);if(a+b<.72)discard;C*=.55+.85*vn(vL.xz*11.+vL.y*13.);}`,
   ),
   prop: patch(std({ vertexColors: true, roughness: 0.55 }), [], '', { wet: true }),
+  // paint and glass that shine; dark parts are windows
+  car: patch(
+    std({ vertexColors: true, roughness: 0.3, metalness: 0.1 }),
+    [],
+    'float dk=max(C.r,max(C.g,C.b));gR=dk<.02?.06:.28;',
+  ),
+  // small lamps on a string
+  bulb: patch(std({ color: 0xffe2b0 }), [], 'gE+=vec3(1.,.66,.3)*(.25+5.*uNight);'),
   // cornices, pipes, chimneys: painted wood, stone, zinc; a little weathered
   trim: patch(
     std({ vertexColors: true, roughness: 0.62 }),

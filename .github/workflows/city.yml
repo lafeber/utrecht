@@ -10,7 +10,7 @@ on:
         default: city
   push:
     branches: [main]
-    paths: ['scripts/city/**', 'scripts/bake.mjs', 'scripts/raw.mjs', 'scripts/extra.mjs']
+    paths: ['scripts/city/**', 'scripts/bake.mjs', 'scripts/raw.mjs', 'scripts/extra.mjs', 'scripts/more.mjs']
 
 concurrency: { group: 'city-${{ inputs.job }}', cancel-in-progress: true }
 
@@ -39,6 +39,11 @@ jobs:
           path: extra
           key: extra-${{ steps.month.outputs.now }}-${{ hashFiles('scripts/extra.mjs') }}
       - run: node scripts/extra.mjs extra 677 2272 693 2285 || node scripts/extra.mjs extra 677 2272 693 2285
+      - uses: actions/cache@v4
+        with:
+          path: more
+          key: more-${{ steps.month.outputs.now }}-${{ hashFiles('scripts/more.mjs') }}
+      - run: node scripts/more.mjs more 677 2272 693 2285 || node scripts/more.mjs more 677 2272 693 2285
       - run: node scripts/bake.mjs raw public/city extra
       - name: Put it on the branch
         run: |
