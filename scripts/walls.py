@@ -1,0 +1,280 @@
+"""Looks up the fronts of the city in open street photos and notes which colours they have.
+
+Usage: MAPILLARY_TOKEN=... python scripts/walls.py <fronts.json> <views.json> <out folder> [how many fronts to try]
+
+Writes seen.json: for every front and photo the main colours in the wall. scripts/walls.mjs makes walls.json of that.
+With a number it also draws sheet-*.jpg, to judge by eye whether the right piece of the right photo was taken.
+"""
+
+import base64, json, math, os, random, sys, time, urllib.request
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+
+import cv2
+import numpy as np
+from mapbox_vector_tile import decode
+from scipy.spatial import cKDTree
+
+SINCE, FAR, SLANT, MOST = 201700, 32, math.cos(math.radians(68)), 6
+EYE = 2.0  # how high a camera is above the street, m
+PX = 24  # pixels per metre in the straightened wall
+# what may stand in front of a wall, in the words of Mapillary
+BEFORE = ("nature--", "object--vehicle", "human--", "animal--", "object--sign", "object--banner", "object--street-light",
+          "object--support", "object--traffic", "construction--flat", "void--", "marking--")  # fmt: skip
+
+
+def choose(fronts, views):
+    """The best photos for every front: near, straight on, and with nothing built in between."""
+    V = [v for v in views if v[4] >= SINCE]
+    at = np.array([[v[1], v[2]] for v in V])
+    F = np.array([f[1:7] for f in fronts], float)
+    mid, n, w = F[:, :2], F[:, 2:4], F[:, 4]
+    t = np.stack([-n[:, 1], n[:, 0]], 1)
+    a, b = mid - t * w[:, None] / 2, mid + t * w[:, None] / 2
+    near, walls = cKDTree(at), cKDTree(mid)
+
+    def blocked(i, p):
+        q = mid[i] + n[i] * 0.4
+        c = (p + q) / 2
+        k = np.array([j for j in walls.query_ball_point(c, FAR / 2 + 14) if j != i])
+        if not len(k):
+            return False
+        d, e = q - p, b[k] - a[k]
+        den = d[0] * e[:, 1] - d[1] * e[:, 0]
+        den[np.abs(den) < 1e-9] = 1e-9
+        r = a[k] - p
+        s = (r[:, 0] * e[:, 1] - r[:, 1] * e[:, 0]) / den
+        u = (r[:, 0] * d[1] - r[:, 1] * d[0]) / den
+        return bool(np.any((s > 0.01) & (s < 0.99) & (u > 0) & (u < 1)))
+
+    todo = []
+    for i in range(len(fronts)):
+        found = []
+        for j in near.query_ball_point(mid[i], FAR):
+            d = at[j] - mid[i]
+            r = np.hypot(*d)
+            cos = d @ n[i] / max(r, 1e-6)
+            if r < 2.5 or cos < SLANT:
+                continue
+            pano = V[j][5]
+            if not pano:
+                look = math.radians(V[j][3] or 0)
+                if (-d[0] * math.sin(look) - d[1] * math.cos(look)) / r < math.cos(math.radians(36)):
+                    continue
+            found.append((cos * min(1, 14 / r) * (1.15 if pano else 1), j))
+        found.sort(reverse=True)
+        take, rides = [], defaultdict(int)
+        for score, j in found[:40]:
+            # photos from several rides say more than a row of photos from one
+            if rides[V[j][8]] >= 2 or blocked(i, at[j]):
+                continue
+            rides[V[j][8]] += 1
+            take.append(V[j])
+            if len(take) == MOST:
+                break
+        if take:
+            todo.append((i, take))
+    return todo
+
+
+TOKEN = os.environ["MAPILLARY_TOKEN"]
+
+
+def ask(url, secret=True):
+    for k in range(5):
+        try:
+            head = {"authorization": f"OAuth {TOKEN}"} if secret else {}
+            return urllib.request.urlopen(urllib.request.Request(url, headers=head), timeout=40).read()
+        except Exception as e:
+            if getattr(e, "code", 0) in (400, 404) or k == 4:
+                raise
+            time.sleep(2**k)
+
+
+def fetch(pic):
+    base = f"https://graph.mapillary.com/{pic}"
+    info = json.loads(ask(base + "?fields=thumb_1024_url,creator,computed_rotation,camera_type,camera_parameters"))
+    if "thumb_1024_url" not in info or "computed_rotation" not in info:
+        return None
+    img = cv2.imdecode(np.frombuffer(ask(info["thumb_1024_url"], False), np.uint8), cv2.IMREAD_COLOR)
+    what = json.loads(ask(base + "/detections?fields=value,geometry")).get("data", [])
+    h, w = img.shape[:2]
+    built, before = np.zeros((h, w), np.uint8), np.zeros((h, w), np.uint8)
+    for d in what:
+        house = d["value"].startswith("construction--structure--building")
+        if not house and not d["value"].startswith(BEFORE):
+            continue
+        for layer in decode(base64.b64decode(d["geometry"]), default_options={"y_coord_down": True}).values():
+            e = layer["extent"]
+            for f in layer["features"]:
+                g = f["geometry"]
+                for poly in [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]:
+                    if g["type"] not in ("Polygon", "MultiPolygon"):
+                        continue
+                    rings = [np.round(np.array(r) * [w / e, h / e]).astype(np.int32) for r in poly]
+                    cv2.fillPoly(built if house else before, rings, 255)
+    return img, built, cv2.dilate(before, np.ones((5, 5))), info
+
+
+def project(P, info, w, h):
+    """Points in metres east, north, up from the camera, to pixels (as OpenSfM does it)."""
+    R, _ = cv2.Rodrigues(np.array(info["computed_rotation"], float))
+    c = P @ R.T
+    x, y, z = c[..., 0], c[..., 1], c[..., 2]
+    kind = info.get("camera_type")
+    if kind in ("spherical", "equirectangular"):
+        lon, lat = np.arctan2(x, z), np.arctan2(-y, np.hypot(x, z))
+        return (lon / (2 * np.pi) + 0.5) * w, (0.5 - lat / np.pi) * h
+    f, k1, k2 = (list(info.get("camera_parameters") or []) + [0, 0, 0])[:3]
+    f = f or 0.85
+    if kind == "fisheye":
+        l = np.hypot(x, y)
+        th = np.arctan2(l, z)
+        d = th * (1 + th**2 * (k1 + th**2 * k2)) / np.maximum(l, 1e-9)
+        u, v = x * d, y * d
+        bad = z <= 0
+    else:
+        zz = np.where(z > 0.05, z, np.nan)
+        u, v = x / zz, y / zz
+        r2 = u * u + v * v
+        d = 1 + r2 * (k1 + k2 * r2)
+        u, v, bad = u * d, v * d, ~(z > 0.05) | (r2 > 2.2)
+    s = f * max(w, h)
+    u, v = u * s + w / 2, v * s + h / 2
+    u = np.where(bad, -9, u)
+    return u, v
+
+
+def straight(front, view, got):
+    """The wall as if seen from right in front of it, and which of its pixels are really wall."""
+    img, built, before, info = got
+    h, w = img.shape[:2]
+    _, x, y, nx, ny, W, H = front[:7]
+    H = min(H, 14)
+    c, r = int(min(W, 14) * PX), int(H * PX)
+    s = (np.arange(c) + 0.5) / PX - c / PX / 2
+    up = H - (np.arange(r) + 0.5) / PX
+    S, U = np.meshgrid(s, up)
+    # from left to right for who stands in the street
+    P = np.stack([x - view[1] - ny * S, y - view[2] + nx * S, U - EYE], -1)
+    u, v = (q.astype(np.float32) for q in project(P, info, w, h))
+    u, v = np.nan_to_num(u, nan=-9), np.nan_to_num(v, nan=-9)
+    ok = (u >= 0) & (v >= 0) & (u < w - 1) & (v < h - 1)
+    flat = cv2.remap(img, u, v, cv2.INTER_AREA)
+    wall = ok & (cv2.remap(built, u, v, cv2.INTER_NEAREST) > 0) & (cv2.remap(before, u, v, cv2.INTER_NEAREST) == 0)
+    return flat, wall, ok
+
+
+LIN = np.array([(i / 255 / 12.92) if i / 255 < 0.04045 else ((i / 255 + 0.055) / 1.055) ** 2.4 for i in range(256)])
+
+
+def colours(flat, wall, low, high, H):
+    """The main colours of the part between two heights: [share, r, g, b], linear, the largest first."""
+    r = flat.shape[0]
+    a, b = max(0, int((min(H, 14) - high) * PX)), min(r, int((min(H, 14) - low) * PX))
+    m, e = flat.shape[1] // 14, None
+    pic, ok = flat[a:b, m : flat.shape[1] - m], wall[a:b, m : flat.shape[1] - m]
+    if ok.size == 0 or ok.mean() < 0.3 or ok.sum() < 900:
+        return None
+    lab = cv2.cvtColor(cv2.medianBlur(pic, 5), cv2.COLOR_BGR2LAB)[ok].astype(np.float32)
+    lab = lab[:: max(1, len(lab) // 9000)]
+    lab[:, 0] *= 0.6
+    cv2.setRNGSeed(1)
+    _, label, mid = cv2.kmeans(lab, 5, None, (3, 30, 0.5), 2, cv2.KMEANS_PP_CENTERS)
+    label, out = label.ravel(), []
+    mid[:, 0] /= 0.6
+    for k in range(5):
+        q = cv2.cvtColor(np.uint8([[np.clip(mid[k], 0, 255)]]), cv2.COLOR_LAB2BGR)[0, 0]
+        out.append([round(float((label == k).mean()), 3), *(round(float(LIN[q[j]]), 4) for j in (2, 1, 0))])
+    out.sort(reverse=True)
+    return [round(float(ok.mean()), 2), out]
+
+
+def main():
+    fronts, views = (json.load(open(p)) for p in sys.argv[1:3])
+    out = sys.argv[3]
+    os.makedirs(out, exist_ok=True)
+    todo = choose(fronts, views["list"])
+    print(len(fronts), "fronts,", len(todo), "with a photo,", len({fronts[i][0] for i, _ in todo}), "buildings")
+    few = int((sys.argv + [0])[4] or 0)
+    if few:
+        random.seed(4)
+        mid = [q for q in todo if len(q[1]) >= 3 and math.hypot(fronts[q[0]][1] - 136700, fronts[q[0]][2] - 455800) < 900]
+        todo = random.sample(mid, few)
+    by = defaultdict(list)
+    for i, take in todo:
+        for v in take:
+            by[v[0]].append((i, v))
+    print(len(by), "photos")
+    makers, patches, began = {}, defaultdict(list), time.time()
+
+    def one(pic):
+        res = []
+        try:
+            got = fetch(pic)
+            if got is None:
+                return pic, None, res
+            h, w = got[0].shape[:2]
+            # the light in the whole photo: what a grey thing would look like
+            light = [round(float((LIN[got[0][..., j]] ** 4).mean() ** 0.25), 4) for j in (2, 1, 0)]
+            for i, v in by[pic]:
+                f = fronts[i]
+                flat, wall, ok = straight(f, v, got)
+                H = f[6]
+                top = colours(flat, wall, 3.6 if H > 5.6 else 0.6, H - 0.4, H)
+                foot = colours(flat, wall, 0.5, 3.0, H) if H > 5.6 else None
+                if few:
+                    patches[i].append((flat, wall, top, foot, pic))
+                if top or foot:
+                    d = math.hypot(v[1] - f[1], v[2] - f[2])
+                    res.append([i, pic, v[4], v[8], round(d, 1), light, top, foot])
+            return pic, info_of(got), res
+        except Exception as e:
+            return pic, repr(e)[:90].replace(TOKEN, "***"), res
+
+    def info_of(got):
+        return got[3].get("creator", {}).get("username", "?"), got[3].get("camera_type")
+
+    seen, wrong, kinds = [], defaultdict(int), defaultdict(int)
+    with ThreadPoolExecutor(12) as pool:
+        for k, (pic, who, res) in enumerate(pool.map(one, by)):
+            if isinstance(who, tuple):
+                makers[pic] = who[0]
+                kinds[str(who[1])] += 1
+            else:
+                wrong[str(who)] += 1
+            seen += res
+            if k % 500 == 0:
+                print(k, len(seen), round(time.time() - began), "s", flush=True)
+    print("cameras", dict(kinds), "failed", dict(sorted(wrong.items(), key=lambda q: -q[1])[:6]))
+    # the front itself goes along, so that the result does not hang on the order of the list
+    used = sorted({s[0] for s in seen})
+    json.dump({"fronts": {i: fronts[i] for i in used}, "seen": seen}, open(f"{out}/seen.json", "w"))
+    with open(f"{out}/makers.json", "w") as f:
+        json.dump(makers, f)
+    for page in range(0, len(todo), 10) if few else []:
+        rows = []
+        for i, _ in todo[page : page + 10]:
+            row = np.full((200, 1500, 3), 60, np.uint8)
+            cv2.putText(row, f"{i} {fronts[i][7]}", (4, 196), 0, 0.45, (255, 255, 255), 1)
+            x = 4
+            for flat, wall, top, foot, _ in patches[i][:6]:
+                s = min(170 / flat.shape[0], 200 / flat.shape[1])
+                small = cv2.resize(flat, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+                hide = cv2.resize(wall.astype(np.uint8), small.shape[1::-1], interpolation=cv2.INTER_NEAREST) == 0
+                small[hide] = small[hide] // 3 + np.array([90, 0, 90], np.uint8)
+                h, w = small.shape[:2]
+                row[2 : 2 + h, x : x + w] = small
+                for q, part in enumerate((top, foot)):
+                    y = 2
+                    for share, *rgb in part[1] if part else []:
+                        g = [int(255 * (1.055 * max(c, 0.0031) ** (1 / 2.4) - 0.055)) for c in rgb[::-1]]
+                        e = y + max(2, int(share * 170))
+                        row[y:e, x + w + 2 + q * 16 : x + w + 16 + q * 16] = g
+                        y = e
+                x += w + 42
+            rows.append(row)
+        cv2.imwrite(f"{out}/sheet-{page // 10}.jpg", np.vstack(rows), [1, 82])
+
+
+main()

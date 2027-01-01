@@ -6,8 +6,11 @@ on:
       job:
         description: What to make
         type: choice
-        options: [city, scans, sample, life, shops, lines, streetviews]
+        options: [city, scans, sample, life, shops, lines, streetviews, walls]
         default: city
+      few:
+        description: With walls, try only this many fronts and draw them
+        default: ''
   push:
     branches: [main]
     paths:
@@ -15,6 +18,7 @@ on:
         'scripts/city/**',
         'scripts/bake.mjs',
         'scripts/data/shops.json',
+        'scripts/data/walls.json',
         'scripts/raw.mjs',
         'scripts/extra.mjs',
         'scripts/more.mjs',
@@ -167,3 +171,30 @@ jobs:
           cd views && git init -q -b streetviews && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'List of street photos on Mapillary, CC BY-SA 4.0'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" streetviews
+
+  # What the fronts look like in those photos, for scripts/walls.mjs. Needs the branches fronts and streetviews.
+  walls:
+    if: inputs.job == 'walls'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q opencv-python-headless scipy mapbox-vector-tile
+      - run: |
+          git fetch -q --depth 1 origin fronts && git show FETCH_HEAD:fronts.json > fronts.json
+          git fetch -q --depth 1 origin streetviews && git show FETCH_HEAD:views.json > views.json
+      - run: python scripts/walls.py fronts.json views.json walls "$FEW"
+        env:
+          FEW: ${{ inputs.few }}
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+      - run: |
+          b="walls${FEW:+-test}"
+          cd walls && git init -q -b "$b" && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Colours of walls in street photos on Mapillary, CC BY-SA 4.0, makers in makers.json'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$b"
+        env:
+          FEW: ${{ inputs.few }}
