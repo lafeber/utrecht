@@ -952,7 +952,7 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
       }
     }
 
-  const loose = furnish({ L, at, spot, inside, hash, trim, parts, terrace, block: blockAt, level });
+  const loose = furnish({ L, at, spot, inside, hash, trim, parts, terrace, block: blockAt, level, station: t.station });
 
   // --- the tile from afar: blocks, tree tops and a small map
   const far = { p: [], c: [], i: [] };

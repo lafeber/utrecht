@@ -27,7 +27,7 @@ const WHITE = [0.72, 0.72, 0.7],
  * ctx: { L, at, spot, inside, hash, trim, parts, terrace, block, level }. Returns lists of numbers: things (x, z, turn, height
  * and a kind in `kinds`), hedges, cars, lights.
  */
-export function furnish({ L, at, spot, inside, hash, trim, parts, terrace, block, level }) {
+export function furnish({ L, at, spot, inside, hash, trim, parts, terrace, block, level, station }) {
   const things = [],
     kinds = [],
     hedges = [],
@@ -137,7 +137,8 @@ export function furnish({ L, at, spot, inside, hash, trim, parts, terrace, block
       steel = [0.3, 0.29, 0.28],
       high = p => {
         const o = spot(...p);
-        return o.c == 9 || o.c == 1 ? at('street', ...p) : o.h;
+        // below the hall of the station the tracks stay down
+        return o.c == 9 || o.c == 1 || (station && o.h > at('street', ...p) + 4) ? at('street', ...p) : o.h;
       };
     let rest = 0;
     for (let i = 0; i + 1 < f.line.length; i++) {
