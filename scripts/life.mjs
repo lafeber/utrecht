@@ -1,5 +1,6 @@
 // Trees with their species, photographed leaves, and the lines of public transport. Writes them, made small, to <out>.
 // Usage: node scripts/life.mjs <out>. Needs curl and unzip.
+import { toRd } from './rd.mjs';
 import { execSync, spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -95,35 +96,7 @@ for (const n of [1, 2, 3, 4, 5, 9, 10, 14, 16, 18, 22, 23, 24, 25, 29, 21, 8]) {
     }
   };
   // RD from latitude and longitude, the usual approximation; good to half a metre here
-  const rd = (lat, lon) => {
-    const p = 0.36 * (lat - 52.1551744),
-      l = 0.36 * (lon - 5.38720621),
-      K = [
-        [0, 1, 190094.945],
-        [1, 1, -11832.228],
-        [2, 1, -114.221],
-        [0, 3, -32.391],
-        [1, 0, -0.705],
-        [3, 1, -2.34],
-        [1, 3, -0.608],
-        [0, 2, -0.008],
-        [2, 3, 0.148],
-      ],
-      L = [
-        [1, 0, 309056.544],
-        [0, 2, 3638.893],
-        [2, 0, 73.077],
-        [1, 2, -157.984],
-        [3, 0, 59.788],
-        [0, 1, 0.433],
-        [2, 2, -6.439],
-        [1, 1, -0.032],
-        [0, 4, 0.092],
-        [1, 4, -0.054],
-      ],
-      f = k => k.reduce((s, [a, b, c]) => s + c * p ** a * l ** b, 0);
-    return [155000 + f(K), 463000 + f(L)];
-  };
+  const rd = toRd;
   const inside = ([x, y], m = 0) => x > X0 - m && x < X1 + m && y > Y0 - m && y < Y1 + m;
   const day = new Date();
   do day.setDate(day.getDate() + 1);

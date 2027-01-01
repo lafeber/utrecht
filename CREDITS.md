@@ -13,6 +13,7 @@
 - [GTFS timetable](https://gtfs.ovapi.nl/) by OVapi and the public transport companies. CC0 1.0. Routes and departures of one weekday: buses, trams and trains.
 - [PDOK Locatieserver](https://www.pdok.nl/) by Kadaster. Public service. Address search and street names, looked up while you play.
 - [Open-Meteo](https://open-meteo.com/) by Open-Meteo.com, with data of national weather services. CC BY 4.0. The weather of this moment, fetched when the player asks for it.
+- [OpenStreetMap](https://www.openstreetmap.org/copyright) by OpenStreetMap contributors. ODbL 1.0. Names, kinds and places of shops, cafes, restaurants and museums, in scripts/data/shops.json; lettering and colours are invented.
 
 ## Surfaces and skies
 

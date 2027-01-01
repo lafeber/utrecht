@@ -32,7 +32,7 @@ Coordinates: metres, x runs east, y up, z south, around an origin in the Dutch R
 
 ## The finished city
 
-The centre and the ring around it (3.4 by 2.8 km) are baked beforehand, with real heights, wharves, bridges you can pass under and passages through buildings. The workflow **City** fetches the open data, bakes it and puts the result on the branch `city-2` (the number is `VERSION` in `src/world/format.js`). `npm run dev` and `npm run build` copy that to `public/city`; `npm run city` fetches it again after a change. Everywhere else, and when that branch cannot be reached, tiles are made live in the browser, flat as before.
+The centre and the ring around it (3.4 by 2.8 km) are baked beforehand, with real heights, wharves, bridges you can pass under and passages through buildings. The workflow **City** fetches the open data, bakes it and puts the result on the branch `city-3` (the number is `VERSION` in `src/world/format.js`). `npm run dev` and `npm run build` copy that to `public/city`; `npm run city` fetches it again after a change. Everywhere else, and when that branch cannot be reached, tiles are made live in the browser, flat as before.
 
 Run the workflow by hand to refresh the data (Actions, City, Run workflow) and then build the site again. To work on the baker with data of your own:
 
@@ -44,7 +44,9 @@ node scripts/bake.mjs raw public/city extra
 
 ## Facades, roofs and landmarks
 
-Windows are one flat triangle each, but the shader follows the line of sight into the wall: to the frame, the glass and a room behind it. What sticks out (gables, cornices, awnings, chimneys, dormers) is made by `scripts/city/trim.mjs`, after the age, size and use of each building. The Domtoren is a model of its own in `scripts/city/landmarks.mjs`; stand near it and press F to go up.
+Windows are one flat triangle each, but the shader follows the line of sight into the wall: to the frame, the glass and a room behind it. What sticks out (gables, cornices, awnings, chimneys, dormers) is made by `scripts/city/trim.mjs`, after the age, size and use of each building. The Domtoren is a model of its own in `scripts/city/domtoren.mjs`; stand near it and press F to go up. Buildings whose stone or brick we know are in `LOOKS` in `src/world/landmarks.js`.
+
+The names above the shops are real: `scripts/shops.mjs` fetches them from OpenStreetMap (workflow **City**, job `shops`) and `scripts/city/shops.mjs` finds the front each belongs to. Logos are not copied; letters and colours are made up. Where the BAG knows a shop but OpenStreetMap has no name, the board stays empty.
 
 ## Trees, people and traffic
 
@@ -98,6 +100,6 @@ Two dozen fixed spots, listed in `src/shots.json`, always look the same for the 
 - Street names and addresses: PDOK Locatieserver.
 - Roof colours: the aerial photo of Beeldmateriaal Nederland, through PDOK. Shops and cafes: the BAG says where; the names are invented.
 - Kinds of trees: tree map of the municipality of Utrecht. Lines and times: GTFS of OVapi.
-- Invented: gables, cornices, chimneys, dormers, awnings, rooms, cellar doors, railings, windows, doors, shops, people, parked bikes and cars, tree shapes.
+- Invented: gables, cornices, chimneys, dormers, awnings, rooms, cellar doors, railings, windows, doors, colours of shops, people, parked bikes and cars, tree shapes.
 
 Who made what is in [CREDITS.md](CREDITS.md), and in the game under "All credits".

@@ -1,5 +1,5 @@
 /** Goes up when the tiles change in a way older code cannot read. The branch that holds them has the number in its name. */
-export const VERSION = 2;
+export const VERSION = 3;
 // The file format of a finished tile: a JSON header, then arrays, all gzipped.
 // Lengths are kept in steps of 1/256 m (4 mm), which a 200 m tile fits in 16 bits.
 const TYPES = { i8: Int8Array, u8: Uint8Array, i16: Int16Array, u16: Uint16Array, u32: Uint32Array, f32: Float32Array };

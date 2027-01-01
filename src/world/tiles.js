@@ -4,7 +4,8 @@ import { $, touch } from '../dom.js';
 import { tr } from '../ui/lang.js';
 import { focus, game, origin, toRD } from '../state.js';
 import { scene } from '../render/engine.js';
-import { mats } from '../render/materials/index.js';
+import { sun } from '../render/sun.js';
+import { mats, signBoards } from '../render/materials/index.js';
 import { waters } from '../render/mirror.js';
 import { reap, rescatter, sow } from '../props/scatter.js';
 import { THINGS } from '../props/street.js';
@@ -95,9 +96,13 @@ function got(w, d) {
   add(surface(d.build, mats.build, { p: 3, n: 3, c: 3, u: 2, a: 4 }, true));
   const solid = [...g.children].filter(m => m.castShadow),
     trim = d.trim && surface(d.trim, mats.trim, { p: 3, n: 3, c: 3 }, true),
-    signs = d.signs && surface(d.signs, mats.sign, { p: 3, n: 3, t: 2 }, false);
+    signs = d.names?.length && d.signs && surface(d.signs, mats.trim, { p: 3, n: 3, t: 2 }, false);
   add(trim);
-  add(signs);
+  if (signs) {
+    signs.visible = false;
+    signs.userData.names = d.names;
+    add(signs);
+  }
   t.parts = { solid, trim, signs };
   if (t.group) dispose(t.group); // a second try
   const tries = (t.tries ?? 0) + 1;
@@ -156,7 +161,12 @@ export function lodTiles(x, z) {
       trim.visible = d < fine.far;
       trim.castShadow = d < fine.shadow;
     }
-    if (signs) signs.visible = d < 130;
+    if (signs) {
+      signs.visible = d < 130;
+      // the sheet with names is painted the first time somebody is near enough to read them
+      if (signs.visible && !signs.userData.sheet)
+        signs.material = signs.userData.sheet = signBoards(signs.userData.names);
+    }
   }
 }
 /** Those of a list of things, four numbers each, for which keep(index) is true. */
@@ -176,6 +186,11 @@ function dispose(group) {
     waters.delete(o);
     if (o.isInstancedMesh) o.dispose();
     else if (o.isMesh) o.geometry.dispose();
+    const { sheet } = o.userData;
+    if (!sheet) return;
+    sun.shaders.delete(sheet);
+    sheet.map.dispose();
+    sheet.dispose();
   });
 }
 function drop(t) {

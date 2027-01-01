@@ -13,8 +13,10 @@ import { drape, edges } from './mesh.mjs';
 import { clip, cutLine, facade } from './facade.mjs';
 import { furnish } from './street.mjs';
 import { roofColour } from './photo.mjs';
-import { DOM, MILL } from '../../src/world/landmarks.js';
-import { DOM_FAR, DOMKERK, domtoren, gothic } from './landmarks.mjs';
+import { DOM, LOOKS, MILL } from '../../src/world/landmarks.js';
+import { DOM_DARK, DOM_FAR, domtoren } from './domtoren.mjs';
+import { DOMKERK, gothic } from './landmarks.mjs';
+import { boards, settle, useOf } from './shops.mjs';
 import { gather, terrain } from './terrain.mjs';
 import { dress, roofs, Trim } from './trim.mjs';
 
@@ -54,7 +56,7 @@ function species(x, y) {
 const ARCADE = 4.5; // metres a house may reach out over the pavement; what goes on further is a cellar below the street
 
 /** photos: see photo.mjs; uses: what buildings are for, by the number of the building. Both may be left out. */
-export function bake(dir, tx, ty, photos = null, uses = null) {
+export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
   const g = gather(dir, tx, ty);
   if (!g.own) return null;
   const t = terrain(g),
@@ -599,7 +601,13 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
     }
     return lo == 99 ? at('street', x, n) : lo;
   };
-  const styles = [];
+  const styles = [],
+    here = settle(
+      (shops ?? [])
+        .map(([name, kind, what, x, y]) => ({ name, kind, what, x: x - g.cx, y: y - g.cy }))
+        .filter(s => Math.abs(s.x) < H + 40 && Math.abs(s.y) < H + 40),
+      own.map(o => o.rings),
+    );
   for (const [k, { f, V, root, rings, lines }] of own.entries()) {
     if (seen.has(f.id)) continue;
     seen.add(f.id);
@@ -626,9 +634,11 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
     // the windmill has a model of its own, with sails that turn
     if (Math.hypot(x + g.cx - MILL.x, n + g.cy - MILL.y) < MILL.reach && hi - lo > 12) continue;
     const S = styleOf(+root.attributes?.oorspronkelijkbouwjaar || 1950, hi - at('street', x, n), 0, strHash(f.id));
+    const look = hi - lo > 15 && LOOKS.find(q => Math.hypot(x + g.cx - q.x, n + g.cy - q.y) < q.reach);
+    if (look) Object.assign(S, { wall: look.wall, piers: look.piers });
     if (f.id.endsWith(DOM.pand)) {
       const y = at('street', dom[0] + 14, dom[1] + 4);
-      domtoren(trim, B, [dom[0], -dom[1]], y, S.seed);
+      domtoren(B, [dom[0], -dom[1]], y, S.seed);
       S.dom = y;
       styles[k] = S;
       count++;
@@ -637,7 +647,8 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
     S.groups = [];
     S.roofs = [];
     S.church = f.id.endsWith(DOMKERK);
-    if (uses) S.use = uses.get(f.id.replace(/\D/g, '').slice(-16)) ?? 0;
+    S.shops = here[k];
+    if (uses) S.use = useOf(S.shops) ?? uses.get(f.id.replace(/\D/g, '').slice(-16)) ?? 0;
     if (photos) {
       const px = [[], []];
       for (const o of Object.values(f.CityObjects)) {
@@ -725,8 +736,9 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
     const fronts = S.groups.filter(g => g.street),
       main = fronts.reduce((a, b) => (!a || b.W > a.W ? b : a), null);
     if (main) main.main = true;
+    const names = boards(S.shops, fronts);
     for (const g of S.groups)
-      for (const p of dress(trim, S, g, ring => brick(ring, S, B)).terrace) {
+      for (const p of dress(trim, S, g, ring => brick(ring, S, B), names[fronts.indexOf(g)]).terrace) {
         const o = spot(p[0], -p[2]);
         // tables only where there is room to pass
         if (o.c == 4 && spot(p[0] + g.n[0] * 2, -p[2] - g.n[2] * 2).c != 9)
@@ -771,20 +783,36 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
         );
     });
   }
-  cells(pass, (x0, n0, x1, n1) => {
-    for (const [x, n] of [
+  // the ceiling runs on to the facades, and is cut off there
+  const ceiling = new Uint8Array(N * N),
+    byPass = distance(i => pass[i] == 1),
+    fronts = mine.flatMap(S =>
+      S.groups.filter(g => g.open).map(g => ({ a: g.at(g.u0), b: g.at(g.u0 + g.W), nx: g.n[0], ny: -g.n[2] })),
+    );
+  for (let i = 0; i < pass.length; i++) ceiling[i] = byPass[i] < 1.3 ? 1 : 0;
+  cells(ceiling, (x0, n0, x1, n1) => {
+    let ring = [
       [x0, n0],
-      [x0, n1],
       [x1, n0],
-      [x1, n0],
-      [x0, n1],
       [x1, n1],
-    ]) {
-      Q.pos.push(x, at('street', x, n) + PASS, -n);
-      Q.nor.push(0, -1, 0);
-      Q.uv.push(x, n);
-      Q.par.push(WALL.vault, 1, 0);
+      [x0, n1],
+    ];
+    for (const { a, b, nx, ny } of fronts) {
+      const mx = (x0 + x1) / 2 - a[0],
+        my = (n0 + n1) / 2 + a[1],
+        out = mx * nx + my * ny,
+        l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+        u = (mx * (b[0] - a[0]) - my * (b[1] - a[1])) / l;
+      if (Math.abs(out) < 4 && u > -0.4 && u < l + 0.4) ring = behind(ring, a[0], -a[1], nx, ny);
+      if (ring.length < 3) return;
     }
+    for (let i = 1; i + 1 < ring.length; i++)
+      for (const [x, n] of [ring[0], ring[i + 1], ring[i]]) {
+        Q.pos.push(x, at('street', x, n) + PASS, -n);
+        Q.nor.push(0, -1, 0);
+        Q.uv.push(x, n);
+        Q.par.push(WALL.vault, 1, 0);
+      }
   });
   cells(bare, (x0, n0, x1, n1) => {
     for (const [x, n] of [
@@ -858,24 +886,41 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
       r = rings[0]?.[0];
     if (!S || !r) return;
     if (S.dom != null) {
-      for (const [w, h0, h1, m] of DOM_FAR) {
+      const put = (q, a, h, col) => {
+        far.p.push(
+          Math.round((dom[0] + Math.cos(a) * q) * 10),
+          Math.round((S.dom + h) * 10),
+          Math.round(-(dom[1] + Math.sin(a) * q) * 10),
+        );
+        far.c.push(...col.map(v => Math.round(255 * v)));
+      };
+      for (const [w0, w1, h0, h1, m, col] of DOM_FAR) {
         const n = far.p.length / 3,
-          pts = Array.from({ length: m }, (_, i) => {
-            const a = DOM.turn + ((i + 0.5) / m) * 2 * Math.PI,
-              q = w / Math.cos(Math.PI / m);
-            return [dom[0] + Math.cos(a) * q, dom[1] + Math.sin(a) * q];
-          });
-        for (const h of [h0, h1])
-          for (const p of pts) {
-            far.p.push(Math.round(p[0] * 10), Math.round((S.dom + h) * 10), Math.round(-p[1] * 10));
-            far.c.push(...(w < 6 ? [122, 116, 100] : [92, 74, 56]));
-          }
+          turn = i => DOM.turn + ((i + 0.5) / m) * 2 * Math.PI;
+        for (const [w, h] of [
+          [w0, h0],
+          [w1, h1],
+        ])
+          for (let i = 0; i < m; i++) put(w / Math.cos(Math.PI / m), turn(i), h, col);
         for (let i = 0; i < m; i++) {
           const j = (i + 1) % m;
           far.i.push(n + i, n + j, n + m + i, n + m + i, n + j, n + m + j);
           if (i > 1) far.i.push(n + m, n + m + i - 1, n + m + i);
         }
       }
+      for (const [w, m, x, wide, h0, h1] of DOM_DARK)
+        for (let i = 0; i < m; i++) {
+          const a = DOM.turn + (i / m) * 2 * Math.PI,
+            n = far.p.length / 3;
+          for (const [u, h] of [
+            [x - wide / 2, h0],
+            [x + wide / 2, h0],
+            [x - wide / 2, h1],
+            [x + wide / 2, h1],
+          ])
+            put(Math.hypot(w + 0.15, u), a + Math.atan2(u, w + 0.15), h, [0.1, 0.075, 0.055]);
+          far.i.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
+        }
       return;
     }
     const line = r.filter((p, i) => {
@@ -951,7 +996,7 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
         q = t - w * Math.round(t / w), // from the middle of a side of the lantern
         e = t - w * (Math.floor(t / w) + 0.5); // from its corner
       top[i] =
-        m > DOM.half - 0.45 || d * Math.cos(q) < 4.9 || (d * Math.cos(e) < 6.1 && Math.abs(d * Math.sin(e)) < 0.5)
+        m > DOM.half - 0.45 || d * Math.cos(q) < 6.35 || (d * Math.cos(e) < 7.4 && Math.abs(d * Math.sin(e)) < 0.5)
           ? 12
           : 4;
       topH[i] = y;
@@ -995,6 +1040,8 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
   mesh(arrays, 'w', W.pos, {});
   mesh(arrays, 'q', Q.pos, { n: [Q.nor, 3, 'i8', 127], u: [Q.uv, 2, 'i16', 128], a: [Q.par, 3, 'f32', 1] });
   mesh(arrays, 't', trim.t.pos, { n: [trim.t.nor, 3, 'i8', 127], c: [trim.t.col, 3, 'u8', 255] });
+  const rows = Math.ceil(trim.names.length / 4);
+  for (let i = 1; i < trim.s.uv.length; i += 2) trim.s.uv[i] = 1 - trim.s.uv[i] / rows;
   mesh(arrays, 's', trim.s.pos, { n: [trim.s.nor, 3, 'i8', 127], u: [trim.s.uv, 2, 'f32', 1] });
   mesh(arrays, 'b', B.pos, {
     n: [B.nor, 3, 'i8', 127],
@@ -1002,7 +1049,20 @@ export function bake(dir, tx, ty, photos = null, uses = null) {
     u: [B.uv, 2, 'i16', 128],
     a: [B.par, 4, 'f32', 1],
   });
-  return { near: pack({ v: 1, tx, ty, count, water: level }, arrays), far: distant };
+  return { near: pack({ v: 1, tx, ty, count, water: level, names: trim.names }, arrays), far: distant };
+}
+
+/** The part of a flat shape behind the line through (px, py) that looks towards (nx, ny). */
+function behind(ring, px, py, nx, ny) {
+  const d = ([x, y]) => (x - px) * nx + (y - py) * ny,
+    out = [];
+  ring.forEach((q, i) => {
+    const p = ring[(i + ring.length - 1) % ring.length],
+      [a, b] = [d(p), d(q)];
+    if (a > 0 != b > 0) out.push([p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]);
+    if (b <= 0) out.push(q);
+  });
+  return out;
 }
 
 /** Covers the marked cells of the tile itself with rectangles, at most 4 m wide. */

@@ -17,7 +17,7 @@ offer(() => {
   if (P.swim || busy) return null;
   const [x, z] = at(0, 0),
     up = P.y > 40;
-  if (!up && (Math.hypot(P.x - x, P.z - z) > 17 || floor(...at(0, -6.6)).h < 40)) return null;
+  if (!up && (Math.hypot(P.x - x, P.z - z) > 17 || floor(...at(0, -7.5)).h < 40)) return null;
   return { text: up ? 'back down' : 'climb the Domtoren', run: () => takeStairs(!up) };
 });
 function takeStairs(up) {
@@ -27,7 +27,7 @@ function takeStairs(up) {
   setTimeout(() => {
     setBike(false);
     if (up) {
-      const [x, z] = at(0, -6.7);
+      const [x, z] = at(0, -7.5);
       land(x, z);
       P.yaw = Math.PI + DOM.turn;
       P.pitch = -0.18;

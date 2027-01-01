@@ -6,11 +6,19 @@ on:
       job:
         description: What to make
         type: choice
-        options: [city, scans, sample, life]
+        options: [city, scans, sample, life, shops]
         default: city
   push:
     branches: [main]
-    paths: ['scripts/city/**', 'scripts/bake.mjs', 'scripts/raw.mjs', 'scripts/extra.mjs', 'scripts/more.mjs']
+    paths:
+      [
+        'scripts/city/**',
+        'scripts/bake.mjs',
+        'scripts/data/shops.json',
+        'scripts/raw.mjs',
+        'scripts/extra.mjs',
+        'scripts/more.mjs',
+      ]
 
 concurrency: { group: 'city-${{ inputs.job }}', cancel-in-progress: true }
 
@@ -69,7 +77,7 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Scans, made small'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" scans
 
-  # Nine tiles of the extra data around the Dom, to work on the baker without fetching everything.
+  # Nine tiles of raw data, to work on the baker without fetching everything: here around the Inktpot.
   sample:
     if: inputs.job == 'sample'
     runs-on: ubuntu-latest
@@ -79,7 +87,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node scripts/extra.mjs sample 682 2278 684 2280
+      - run: npm ci
+      - run: node scripts/raw.mjs sample/raw 680 2276 682 2278 && node scripts/extra.mjs sample/extra 680 2276 682 2278
       - run: |
           cd sample && git init -q -b raw-extra && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Sample of the extra data'
@@ -101,3 +110,19 @@ jobs:
           cd life && git init -q -b life && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Trees, leaves, skies and lines'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" life
+
+  # Shops and cafes from OpenStreetMap.
+  shops:
+    if: inputs.job == 'shops'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir shops && node scripts/shops.mjs shops/shops.json
+      - run: |
+          cd shops && git init -q -b shops && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Shops and cafes from OpenStreetMap'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shops

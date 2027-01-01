@@ -187,21 +187,23 @@ export function finishWalls(S, B, ground, gate = () => null) {
       };
     const [x, z] = at(u0 + W / 2);
     let out = { h: null, walk: false };
-    for (const d of [1, 2.5]) {
+    for (const d of [1, 2.5, 4.5]) {
       const o = ground(x + n[0] * d, z + n[2] * d);
       if (o.h != null && (out.h == null || (o.walk && !out.walk))) out = o;
     }
     const foot = out.h ?? 0;
-    // upper walls look out over the neighbours and stay blank, except those of church towers
-    const base = y0 <= foot + 2.2 ? foot : S.style == 3 && eave - y0 > 5 ? y0 : null;
-    const H = base == null || W < 1.7 || eave - base < 2.4 ? 0 : eave - base,
+    // upper walls look out over the neighbours and stay blank, except those above a street and those of church towers
+    const base = y0 <= foot + 2.2 || out.walk ? foot : (S.style == 3 || S.piers) && eave - y0 > 5 ? y0 : null;
+    const H = base == null || W < 1.1 || eave - base < 2.4 ? 0 : eave - base,
       street = H > 0 && y0 < foot + 0.6 && out.walk,
       // what is behind it: 0 a house, 1 a shop, 2 a cafe, 3 an office. Where nobody told, some old houses are a shop
       use = street ? (S.use ?? ((S.seed * 31.7) % 1 > 0.6 && S.style < 2 ? 1 : 0)) : 0;
     S.groups?.push({ W, H, base, n, at: u => at(u), u0, eave, y1: Math.max(...walls.map(w => w.y1)), walls, street });
+    const group = S.groups?.at(-1);
     for (const w of walls) {
       const par = [W, H, S.wall, S.style + (street ? 16 : 0) + use * 32, S, B, base ?? 0];
       const open = y0 < foot + 0.6 ? passages(w, at, n, gate) : [];
+      if (open.length && group) group.open = true;
       if (!open.length) emit({ ...w, u0 }, ...par);
       else for (const piece of cut(w, open)) emit({ ...piece, u0 }, ...par);
       if (street) S.fronts.push([w.P, w.u0, w.u1, n]);
@@ -270,12 +272,14 @@ function side(ring, k, lim, s) {
 }
 
 export function styleOf(year, h, area, seed) {
-  const church = (year < 1700 && h > 24) || (year < 1930 && h > 38);
+  // only what is old and tall: later towers, such as that of the Inktpot, are of brick
+  const church = year < 1700 && h > 24;
   const s = church ? 3 : h < 4 ? 4 : year < 1920 ? 0 : year < 1965 ? 1 : 2;
   const set = s == 0 ? BRICK.old : s == 2 ? BRICK.neu : BRICK.mid;
   return {
     style: s,
-    wall: church ? [0.55, 0.47, 0.38] : set[Math.floor(seed * 997) % set.length],
+    // most medieval churches here are of brown brick, whatever is not is in LOOKS
+    wall: church ? [0.44, 0.31, 0.21] : set[Math.floor(seed * 997) % set.length],
     roof: church ? [0.27, 0.29, 0.31] : TILE[Math.floor(seed * 7919) % TILE.length],
     seed,
     year,
