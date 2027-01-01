@@ -523,6 +523,74 @@ export function domtoren(B, o, y, seed) {
   roof(M);
 }
 
+/** The saucer that landed on the roof of the Inktpot for an exhibition in 2000, and never left. */
+export function saucer(B, o, roof, h) {
+  const M = new Mason(B, o, 0, 0.4);
+  M.lathe(
+    0,
+    0,
+    [
+      [0.28, roof],
+      [0.28, h - 0.2],
+    ],
+    iron,
+    8,
+  );
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * TAU;
+    M.bar(
+      M.at(Math.cos(a) * 2.2, roof, Math.sin(a) * 2.2),
+      M.at(Math.cos(a) * 0.5, h - 0.3, Math.sin(a) * 0.5),
+      0.12,
+      0.12,
+      iron,
+    );
+  }
+  const hull = [[0.15, 0.17, 0.16], PLAIN],
+    glow = [[0.5, 0.62, 0.5], PLAIN];
+  M.lathe(
+    0,
+    0,
+    [
+      [0, h - 0.75],
+      [1.5, h - 0.6],
+      [3.3, h - 0.05],
+      [3.95, h + 0.25],
+      [3.85, h + 0.42],
+      [2.6, h + 0.72],
+      [1.7, h + 0.85],
+    ],
+    hull,
+    24,
+  );
+  M.lathe(
+    0,
+    0,
+    [
+      [1.7, h + 0.85],
+      [1.45, h + 1.35],
+      [0.85, h + 1.75],
+      [0, h + 1.9],
+    ],
+    glow,
+    16,
+  );
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU;
+    M.lathe(
+      Math.cos(a) * 3.1,
+      Math.sin(a) * 3.1,
+      [
+        [0.16, h + 0.55],
+        [0.12, h + 0.72],
+        [0, h + 0.76],
+      ],
+      glow,
+      6,
+    );
+  }
+}
+
 const R1 = 9.65,
   H1 = 38.6,
   R2 = 8.1,
