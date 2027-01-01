@@ -176,9 +176,10 @@ jobs:
   walls:
     if: inputs.job == 'walls'
     runs-on: ubuntu-latest
-    timeout-minutes: 300
-    permissions:
-      contents: write
+    timeout-minutes: 350
+    strategy:
+      matrix:
+        part: ${{ fromJSON(inputs.few && '["0/1"]' || '["0/12","1/12","2/12","3/12","4/12","5/12","6/12","7/12","8/12","9/12","10/12","11/12"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -187,10 +188,25 @@ jobs:
       - run: |
           git fetch -q --depth 1 origin fronts && git show FETCH_HEAD:fronts.json > fronts.json
           git fetch -q --depth 1 origin streetviews && git show FETCH_HEAD:views.json > views.json
-      - run: python scripts/walls.py fronts.json views.json walls "$FEW"
+      - run: python -u scripts/walls.py fronts.json views.json "walls/part-${PART%/*}" "$FEW" "$PART"
         env:
           FEW: ${{ inputs.few }}
+          PART: ${{ matrix.part }}
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: walls-${{ strategy.job-index }}
+          path: walls
+          retention-days: 3
+
+  walls-together:
+    needs: walls
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: walls, pattern: walls-*, merge-multiple: true }
       - run: |
           b="walls${FEW:+-test}"
           cd walls && git init -q -b "$b" && git add -A

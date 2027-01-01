@@ -18,6 +18,7 @@ from transformers import AutoImageProcessor, UperNetForSemanticSegmentation
 
 SINCE, FAR, SLANT, MOST = 201700, 32, math.cos(math.radians(68)), 6
 EYE = 2.0  # how high a camera is above the street, m
+UPRIGHT = 0.28  # how much of the lines in a wall must run level or upright
 PX = 24  # pixels per metre in the straightened wall
 # tells building, window, tree, sky and so on apart; open, MIT
 MODEL = "openmmlab/upernet-convnext-tiny"
@@ -224,18 +225,26 @@ def main():
         h, w = got[0].shape[:2]
         # the light in the whole photo: what a grey thing would look like
         light = [round(float((LIN[got[0][..., j]] ** 4).mean() ** 0.25), 4) for j in (2, 1, 0)]
-        got = got[0], stone(got[0]), got[1]
+        img, info = got
+        # a photo that lies askew is no use, and telling what is in it takes seconds
+        blank = np.zeros((h, w), np.uint8)
+        right = {i: level(*straight(fronts[i], v, (img, blank, info))[::2]) for i, v in by[pic]}
+        if not few and max(right.values()) < UPRIGHT:
+            return res
+        got = img, stone(img), info
         for i, v in by[pic]:
             f = fronts[i]
+            if not few and right[i] < UPRIGHT:
+                continue
             flat, wall, ok = straight(f, v, got)
-            H, right = f[6], level(flat, ok)
+            H = f[6]
             top = colours(flat, wall, 3.6 if H > 5.6 else 0.6, H - 0.4, H)
             foot = colours(flat, wall, 0.5, 3.0, H) if H > 5.6 else None
             if few:
-                patches[i].append((flat, wall, top, foot, right))
+                patches[i].append((flat, wall, top, foot, right[i]))
             if top or foot:
                 d = math.hypot(v[1] - f[1], v[2] - f[2])
-                res.append([i, pic, v[4], v[8], round(d, 1), round(right, 2), light, top, foot])
+                res.append([i, pic, v[4], v[8], round(d, 1), round(right[i], 2), light, top, foot])
         return res
 
     seen, wrong, kinds = [], defaultdict(int), defaultdict(int)
