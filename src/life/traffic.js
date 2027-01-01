@@ -132,7 +132,8 @@ function layOut(q, d) {
       yaw = Math.atan2(-(b0[0] - b1[0]), b0[1] - b1[1]);
     if (!i) q.y = y + 1;
     // the map has steps where the street has none
-    p.y += clamp(y + 0.02 - p.y, -0.06, 0.06) + (Math.abs(y - p.y) > 2 ? y - p.y : 0);
+    const rise = y + 0.02 - p.y;
+    p.y += Math.abs(rise) > 6 ? rise : clamp(rise, -0.07, 0.07);
     p.tilt += ((Math.abs(tilt) < 0.12 ? tilt : 0) - p.tilt) * 0.08;
     Object.assign(p, {
       m,

@@ -113,16 +113,18 @@ export function prepare(g, L) {
     scan([ring], i => (floors[i] = 1));
     (g.layers.wegdeel ??= []).push({ id: `hall${k}`, p: { functie: 'voetpad' }, lev: 1, level: 'high', rings: [ring] });
   });
-  return { platform, high, floors, stairs: joined(g, stairs), raw, inner };
+  return { platform, high, floors, stairs: joined(g, stairs, floors), raw, inner };
 }
 
 /**
  * The BGT draws every flight, landing and escalator by itself. Together they are one way down: a straight slope, as long
  * and as wide as all of them. Replaces them in the list of roads.
  */
-function joined(g, stairs) {
-  const m = new Uint8Array(N * N);
-  for (const f of stairs) scan(f.rings, i => (m[i] = 1));
+function joined(g, stairs, floors) {
+  const m = new Uint8Array(N * N),
+    whose = new Map();
+  for (const f of stairs) scan(f.rings, i => ((m[i] = 1), whose.set(i, f)));
+  const byFloor = distance(i => floors[i]);
   const wide = swell(m, 2.9),
     seen = new Uint8Array(N * N),
     out = [];
@@ -146,6 +148,24 @@ function joined(g, stairs) {
       }),
       [a0, a1, b0, b1] = [Math.min(...along), Math.max(...along), Math.min(...across), Math.max(...across)],
       at = (a, b) => [c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b];
+    if (part.length < (a1 - a0) * (b1 - b0) * 4 * 0.6) {
+      // a way down with corners in it: every flight stays where it is, and the height follows from how far one has walked
+      const walked = new Map(),
+        todo = all.filter(i => byFloor[i] < 1);
+      for (const i of todo) walked.set(i, 0);
+      const inAll = new Set(all);
+      for (let k = 0; k < todo.length; k++)
+        for (const j of [todo[k] - 1, todo[k] + 1, todo[k] - N, todo[k] + N])
+          if (inAll.has(j) && !walked.has(j)) {
+            walked.set(j, walked.get(todo[k]) + 1);
+            todo.push(j);
+          }
+      const far = part.reduce((a, i) => Math.max(a, walked.get(i) ?? 0), 0);
+      if (far < 16) continue;
+      for (const f of new Set(part.map(i => whose.get(i))))
+        out.push(Object.assign(f, { level: 'stair', lev: 0, walked, far }));
+      continue;
+    }
     out.push({
       id: `stairs${Math.round(c[0] + g.cx)}_${Math.round(c[1] + g.cy)}`,
       p: { functie: 'voetpad op trap' },
@@ -164,6 +184,13 @@ export function climb(S, street, stair) {
   for (const f of S.stairs) {
     const part = [];
     scan(f.rings, i => part.push(i));
+    if (f.walked) {
+      for (const i of part) {
+        const t = 1 - (f.walked.get(i) ?? f.far) / f.far;
+        stair[i] = street[i] + (STATION.deck - street[i]) * t;
+      }
+      continue;
+    }
     if (part.length < 20) continue;
     const [, , along] = axis(part),
       lo = Math.min(...along),

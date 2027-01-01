@@ -92,7 +92,8 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     for (const f of L(name)) {
       const [k, c] = fn(f.p);
       parts.push([f, k, c]);
-      if (f.lev <= 0) put(f, c);
+      // stairs of the station come later: they may lead over a road
+      if (f.lev <= 0 && !(t.station && f.level == 'stair')) put(f, c);
     }
   };
   for (const f of L('waterdeel')) if (f.lev <= 0) scan(f.rings, i => ((code[i] = 1), (height[i] = level)));
@@ -113,7 +114,18 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
       parts.push([f, 3, 4]);
       put(f, 4);
     }
-  for (const f of L('wegdeel')) if (f.level == 'stair') put(f, 4);
+  for (const f of L('wegdeel')) {
+    if (f.level != 'stair') continue;
+    if (!t.station) put(f, 4);
+    else
+      scan(f.rings, i => {
+        // high enough to pass below: then the street, or the platform, goes on there
+        const h = t.fields.stair[i],
+          low = height[i] == HOLE ? t.fields.street[i] : height[i];
+        if (h - low > 2.6) ((top[i] = 4), (topH[i] = h), (code[i] ||= 7), (height[i] = low));
+        else ((code[i] = 4), (height[i] = h));
+      });
+  }
   // bridges: the BGT cuts the canal there, so put the water back
   const decks = L('overbruggingsdeel').filter(f => f.p.type_overbruggingsdeel == 'dek' && f.level == 'deck');
   for (const f of L('overbruggingsdeel')) if (f.level == 'low') (parts.push([f, 10, 4]), put(f, 4));
@@ -621,7 +633,7 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
 
   // Stairs are often a metre wide, between railings and low walls: give them their full width, and a way on at both ends.
   const steps = new Uint8Array(N * N);
-  for (const f of L('wegdeel')) if (f.level == 'stair' && f.lev <= 0) scan(f.rings, i => (steps[i] = 1));
+  for (const f of L('wegdeel')) if (f.level == 'stair' && f.lev <= 0 && !t.station) scan(f.rings, i => (steps[i] = 1));
   for (let ring = 0; ring < 3; ring++) {
     const more = [];
     for (let i = N; i < steps.length - N; i++) {
