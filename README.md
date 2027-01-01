@@ -61,6 +61,20 @@ Windows are one flat triangle each, but the shader follows the line of sight int
 
 Around the player lies a square of 32 by 32 m with live waves, in cells of 12.5 cm and steps of 1/60 s (`src/water/field.js`). `waterHeight(x, z, t)` gives the height anywhere; the picture, the swimmer, the sloops and the ducks all use it. Reflections are a second, half-size picture of the scene from below the water; a slow machine gives that up first. Phones reflect only the sky. The depth is a guess: `DEPTH` in `src/config.js`.
 
+## Day, weather and sound
+
+The clock runs on (`flow` in `src/render/sky.js`), the sun follows `src/render/solar.js`, and seven photographed skies are mixed by the height of the sun and the weather. `src/render/weather.js` holds the kinds of weather and can ask open-meteo.com what it is like in Utrecht now. Rain wets the streets, which dry slowly; in snow the canals are frozen and one can skate. The eight nearest street lamps shine on everything.
+
+All sound is made by the browser in `src/audio.js`; there are no recordings. `src/world/sound.js` decides what one hears where.
+
+## Menu, map, photo mode, finds
+
+Esc opens the menu (`src/ui/menu.js`), in English or Dutch (`src/ui/lang.js`). The map (M) is `src/assets/map.webp`; `npm run map` draws it from the finished city and hides the thirty cats and thirty things in the canals. `node scripts/route.mjs` checks where one can sail.
+
+## Speed
+
+`src/render/quality.js` has three levels. The game starts high, measures itself in the first seconds and steps down when it must. F3 shows what a picture costs. `/?ride` takes a fixed ride of a minute and shows the result; `npm run ride` does a few pictures of it on each level and fails above a limit for draw calls and triangles. A workflow does that for every pull request. It has no graphics card, so its times mean nothing: measure those on a real machine.
+
 ## Adding a model or texture
 
 1. Put the original in `assets/models/` (`.glb`, `.gltf`) or `assets/textures/` (`.png`, `.jpg`; name data maps `_normal`, `_rough`, `_ao`).
@@ -74,7 +88,7 @@ Brick, tiles, paving, grass and skies are photographs from Poly Haven, listed in
 
 ## Test views
 
-Twenty fixed spots, listed in `src/shots.json`, always look the same for the same code and map data. Open one with `/?shot=domplein`, or photograph them all with `npm run build && npm run shots` (needs Chrome). On every pull request a workflow puts them side by side with the previous version; the pictures live on the `test-views` branch.
+Two dozen fixed spots, listed in `src/shots.json`, always look the same for the same code and map data. Open one with `/?shot=domplein`, or photograph them all with `npm run build && npm run shots` (needs Chrome). On every pull request a workflow puts them side by side with the previous version; the pictures live on the `test-views` branch.
 
 ## Data
 

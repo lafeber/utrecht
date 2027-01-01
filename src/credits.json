@@ -58,6 +58,13 @@
           "url": "https://www.pdok.nl/",
           "licence": "Public service",
           "changes": "Address search and street names, looked up while you play."
+        },
+        {
+          "name": "Open-Meteo",
+          "by": "Open-Meteo.com, with data of national weather services",
+          "url": "https://open-meteo.com/",
+          "licence": "CC BY 4.0",
+          "changes": "The weather of this moment, fetched when the player asks for it."
         }
       ]
     },

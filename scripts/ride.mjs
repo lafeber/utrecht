@@ -5,7 +5,11 @@ import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 
 const n = +(process.argv[2] ?? 12),
-  chrome = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p)),
+  chrome = [
+    process.env.CHROME_PATH,
+    '/usr/bin/google-chrome',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ].find(p => p && existsSync(p)),
   server = await preview({ build: { outDir: 'dist' }, preview: { port: 4178, strictPort: true }, logLevel: 'warn' }),
   browser = await chromium.launch({
     ...(chrome ? { executablePath: chrome } : { channel: 'chrome' }),
@@ -22,7 +26,9 @@ for (const level of Object.keys(LIMIT)) {
   const r = JSON.parse(await page.evaluate(() => document.body.dataset.ride)),
     bad = r.callsMax > LIMIT[level][0] || r.trianglesMax / 1e6 > LIMIT[level][1];
   over ||= bad;
-  rows.push(`| ${level} | ${r.calls} (${r.callsMax}) | ${(r.triangles / 1e6).toFixed(1)} M (${(r.trianglesMax / 1e6).toFixed(1)} M) | ${LIMIT[level][0]}, ${LIMIT[level][1]} M | ${bad ? 'too much' : 'fine'} |`);
+  rows.push(
+    `| ${level} | ${r.calls} (${r.callsMax}) | ${(r.triangles / 1e6).toFixed(1)} M (${(r.trianglesMax / 1e6).toFixed(1)} M) | ${LIMIT[level][0]}, ${LIMIT[level][1]} M | ${bad ? 'too much' : 'fine'} |`,
+  );
   await page.close();
 }
 await browser.close();
