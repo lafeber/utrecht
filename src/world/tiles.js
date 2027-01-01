@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { DEPTH, RES, T, WATER_Y } from '../config.js';
 import { $, touch } from '../dom.js';
-import { focus, origin, toRD } from '../state.js';
+import { tr } from '../ui/lang.js';
+import { focus, game, origin, toRD } from '../state.js';
 import { scene } from '../render/engine.js';
 import { mats } from '../render/materials/index.js';
 import { waters } from '../render/mirror.js';
-import { G } from '../props/models.js';
 import { reap, rescatter, sow } from '../props/scatter.js';
 import { THINGS } from '../props/street.js';
 import { fell, plant, restale } from '../props/trees.js';
@@ -33,24 +33,6 @@ function fail(t) {
   $('err').hidden = false;
 }
 /** Things on points; the array holds x, z, a number of its own and the height, four by four. */
-function inst(g, m, arr, fn, shadow = true) {
-  const n = arr.length / 4;
-  if (!n) return null;
-  const I = new THREE.InstancedMesh(g, m, n),
-    o = new THREE.Object3D();
-  for (let i = 0; i < n; i++) {
-    o.position.set(arr[i * 4], arr[i * 4 + 3], arr[i * 4 + 1]);
-    o.rotation.set(0, 0, 0);
-    o.scale.setScalar(1);
-    fn?.(o, arr[i * 4 + 2], i, I);
-    o.updateMatrix();
-    I.setMatrixAt(i, o.matrix);
-  }
-  I.castShadow = shadow;
-  I.receiveShadow = shadow;
-  I.computeBoundingSphere();
-  return I;
-}
 const NAMES = { p: 'position', n: 'normal', k: 'kind', c: 'color', u: 'aU', a: 'aP', t: 'uv' };
 function surface(d, material, sizes, cast, { up = false } = {}) {
   if (!d.p.length) return null;
@@ -111,11 +93,12 @@ function got(w, d) {
   }
   add(surface(d.walls, mats.wall, { p: 3, n: 3, u: 2, a: 3 }, true));
   add(surface(d.build, mats.build, { p: 3, n: 3, c: 3, u: 2, a: 4 }, true));
-  if (d.trim) add(surface(d.trim, mats.trim, { p: 3, n: 3, c: 3 }, true));
-  if (d.signs) add(surface(d.signs, mats.sign, { p: 3, n: 3, t: 2 }, false));
-  add(inst(G.lamp, mats.prop, d.lamps));
-  add(inst(G.head, mats.lampHead, d.lamps), false, false);
-  add(inst(G.pool, mats.pool, d.lamps, null, false), false, false);
+  const solid = [...g.children].filter(m => m.castShadow),
+    trim = d.trim && surface(d.trim, mats.trim, { p: 3, n: 3, c: 3 }, true),
+    signs = d.signs && surface(d.signs, mats.sign, { p: 3, n: 3, t: 2 }, false);
+  add(trim);
+  add(signs);
+  t.parts = { solid, trim, signs };
   if (t.group) dispose(t.group); // a second try
   const tries = (t.tries ?? 0) + 1;
   Object.assign(t, {
@@ -146,6 +129,8 @@ function got(w, d) {
     ['car', some(d.cars, i => i % 6 != 3)],
     ['van', some(d.cars, i => i % 6 == 3)],
     ['bulb', d.bulbs],
+    ['light', d.lamps],
+    ['lamp', d.lamps],
   ])
     sow(t, name, list);
   for (let k = 0; k < THINGS.length; k++) {
@@ -153,6 +138,25 @@ function got(w, d) {
     for (let i = 0; i < (d.thingKinds?.length ?? 0); i++)
       if (d.thingKinds[i] == k) list.push(...d.things.subarray(i * 4, i * 4 + 4));
     sow(t, `thing${k}`, list);
+  }
+}
+/** How far small parts of buildings are drawn; the settings for quality change it. */
+export const fine = { far: 140, shadow: 18 };
+/** Gutters, gables and signs only near by, and shadows only from what is close enough to throw one here. */
+export function lodTiles(x, z) {
+  for (const t of tiles.values()) {
+    if (!t.group || !t.parts) continue;
+    const d = Math.hypot(
+        Math.max(0, Math.abs(t.group.position.x - x) - T / 2),
+        Math.max(0, Math.abs(t.group.position.z - z) - T / 2),
+      ),
+      { solid, trim, signs } = t.parts;
+    for (const m of solid) m.castShadow = d < 230;
+    if (trim) {
+      trim.visible = d < fine.far;
+      trim.castShadow = d < fine.shadow;
+    }
+    if (signs) signs.visible = d < 130;
   }
 }
 /** Those of a list of things, four numbers each, for which keep(index) is true. */
@@ -180,6 +184,8 @@ function drop(t) {
   reap(t);
   tiles.delete(key(t.tx, t.ty));
 }
+/** Whether everything that should be there now is there. */
+export let settled = false;
 export function stream() {
   const [x, y] = toRD(focus.x, focus.z),
     cx = Math.floor(x / T),
@@ -206,12 +212,9 @@ export function stream() {
       w.busy = n;
       w.postMessage({ tx: n.tx, ty: n.ty, bases, city });
     }
-  const ok = [...tiles.values()].filter(t => t.state == 'ok'),
-    first = want.slice(0, 9).filter(v => tiles.get(key(v[1], v[2]))?.state == 'ok').length;
-  $('load').textContent =
-    first < 9
-      ? `Loading the city: ${first} of 9 blocks.`
-      : `${ok.reduce((s, t) => s + t.n, 0).toLocaleString('en')} buildings around you.`;
+  settled = want.every(v => /ok|error/.test(tiles.get(key(v[1], v[2])).state));
+  const first = want.slice(0, 9).filter(v => tiles.get(key(v[1], v[2]))?.state == 'ok').length;
+  if (game.mode == 'title') $('load').textContent = first < 9 ? `${tr('Loading the city…')} ${first}/9` : '';
 }
 function at(x, z) {
   const [X, Y] = toRD(x, z),

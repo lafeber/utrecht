@@ -35,7 +35,8 @@ const KINDS = {
   o = new THREE.Object3D(),
   col = new THREE.Color();
 let list = [],
-  tick = 0;
+  tick = 0,
+  ride = -1e6;
 function put(I, at, a, hex, flip = false) {
   if (I.count >= I.instanceMatrix.count) return;
   o.position.set(at.x, at.y, at.z);
@@ -51,7 +52,11 @@ function ground(x, z, y) {
   return g.c == 9 || g.c == -1 || g.c == 1 ? null : g.h;
 }
 export function moveTraffic(dt, P) {
-  const now = game.seconds % 86400,
+  // the timetable runs in real time, and jumps to the hour of the game when nobody is looking
+  ride += dt;
+  const late = Math.abs(((ride - game.seconds + 43200 + 864e5) % 86400) - 43200);
+  if (late > 1.8e4 || (late > 5400 && !traffic.length)) ride = game.seconds;
+  const now = ride % 86400,
     X = focus.x + origin.x,
     Y = origin.y - focus.z;
   if ((tick -= dt) < 0) {
@@ -81,7 +86,7 @@ export function moveTraffic(dt, P) {
     // for who stands in the way it waits; a train does not
     if (q.l.type != 2 && s.v > 0 && blocked(x, z, a, P, q)) held.set(q.key, h + dt);
     const v = s.v;
-    if (q.l.type != 2) traffic.push({ x, z, a, v, key: q.key });
+    if (q.l.type != 2) traffic.push({ x, z, a, v, key: q.key, tram: q.l.type == 0 });
     q.K.parts.forEach((part, i) => {
       const f = q.l.type == 3 ? 3.5 : q.K.gap * 0.36,
         b0 = q.l.at(s.d - i * q.K.gap + f),

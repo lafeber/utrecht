@@ -44,9 +44,26 @@ jobs:
         if: always()
         with: { name: 'views-${{ matrix.side }}', path: shots }
 
+  # The same ride on three levels of quality: how much there is to draw, with a limit for each.
+  ride:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build
+      - run: node scripts/ride.mjs 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ride, path: ride.md, if-no-files-found: ignore }
+
   compare:
     if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-    needs: shots
+    needs: [shots, ride]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -63,6 +80,7 @@ jobs:
         run: >
           node scripts/compare-shots.mjs views/views-before views/views-after compare
           https://raw.githubusercontent.com/${{ github.repository }}/test-views/pr-${{ github.event.number }}/${{ github.run_id }}
+      - run: cat views/ride/ride.md >> compare/README.md || true
       - name: Put them in the pull request
         env:
           GH_TOKEN: ${{ github.token }}

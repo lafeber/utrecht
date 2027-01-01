@@ -241,9 +241,9 @@ const wood = patch(
     if(id<winter*1.01+autumn*.3+spring*.25)discard;
     float l=dot(C,vec3(.3,.6,.1));C=mix(vec3(l),C,.9)*(.75+.5*fract(id*7.3));
     vec3 gold=mix(vec3(.62,.36,.05),vec3(.5,.13,.03),step(.6,fract(vSeed*3.7+id*.3)));C=mix(C,gold*(.45+l*2.2),autumn*smoothstep(.05,.5,fract(id*3.1+vSeed)));
-    C=mix(C,C*vec3(1.25,1.3,.8),spring);C*=v_aP.x;gR=.72;
+    C=mix(C,C*vec3(1.25,1.3,.8),spring);C*=1.3*mix(v_aP.x,1.,.3);gR=.72;
     // light that shines through a leaf from behind
-    vec3 tv=normalize((vec4(-vViewPosition,0.)*viewMatrix).xyz);gE=C*uSunC*vec3(1.1,1.25,.5)*pow(max(dot(tv,uSunD),0.),3.)*(1.-uNight)*1.5*v_aP.x;`,
+    vec3 tv=normalize((vec4(-vViewPosition,0.)*viewMatrix).xyz);gE=C*uSunC*vec3(1.1,1.25,.5)*pow(max(dot(tv,uSunD),0.),3.)*(1.-uNight)*.85*v_aP.x;`,
     {
       head: 'uniform float uWind,uSeason;varying float vSeed;',
       vertex: `vSeed=fract(dot((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz,vec2(.137,.091)));${WIND}
@@ -280,7 +280,12 @@ function set(k, v, part) {
         scene.add(I);
         return I;
       };
-    sets.set(key, { wood: make(w, k == 1 ? planeWood : wood, true), leaf: make(l, leaves, true), n: 0, max: n });
+    sets.set(key, {
+      wood: make(w, k == 1 ? planeWood : wood, part < 2),
+      leaf: make(l, leaves, part < 2),
+      n: 0,
+      max: n,
+    });
   }
   return sets.get(key);
 }
@@ -335,7 +340,7 @@ export function updateTrees(force = false) {
       const x = gx + q.x,
         z = gz + q.z,
         d = Math.hypot(x - at.x, z - at.z, (q.y - at.y) * 0.7),
-        s = set(q.k, Math.floor(q.v * 53) % VARIANTS, d < near.trees ? 0 : 1);
+        s = set(q.k, Math.floor(q.v * 53) % VARIANTS, d < near.trees ? 0 : d < near.trees * 2.3 ? 1 : 2);
       if (s.n >= s.max) continue;
       o.position.set(x, q.y - 0.05, z);
       o.rotation.set(0, q.v * 40, 0);

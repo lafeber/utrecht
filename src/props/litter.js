@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { camera, scene } from '../render/engine.js';
 import { U } from '../render/uniforms.js';
 import { patch, std } from '../render/materials/patch.js';
+import { unseen } from '../render/mirror.js';
 import { cls, floor } from '../world/tiles.js';
 import { treesNear } from './trees.js';
 
@@ -48,6 +49,7 @@ const grassMat = swayed(
       [['float', 'aT']],
       `float w=1.-clamp(abs(uSeason-2.),0.,1.);C=mix(vec3(.13,.19,.045),vec3(.25,.33,.1),v_aT);C=mix(C,C*vec3(1.1,.95,.8),w);`,
       {
+        snow: false,
         head: 'uniform float uWind,uSeason;',
         vertex: `{vec2 w0=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz;transformed.xz+=aT*uWind*.03*vec2(sin(uTime*2.+w0.x*1.3+w0.y),cos(uTime*1.7+w0.y*1.1));}`,
       },
@@ -112,6 +114,7 @@ const grass = make(blades(), grassMat, 5200),
   falling = make(leafShape, fallMat, 260),
   at = new THREE.Vector3(1e9, 0, 0);
 export const lawn = { reach: 17 }; // metres; the settings for quality change it
+for (const m of [grass, fallen, falling]) unseen.add(m);
 let season = -1;
 export function updateLitter(force = false) {
   if (!force && season == U.season.value && at.distanceTo(camera.position) < 2.5) return;

@@ -9,6 +9,13 @@ export const U = {
   photo: { value: null }, // the sky photo, what its brightest value stands for, and how far it is turned
   photoK: { value: new THREE.Vector2(0, 0) },
   wind: { value: 0.6 }, // 0 still, 1 a storm
+  rain: { value: 0 }, // falling now
+  damp: { value: 0 }, // how wet the streets are
+  mist: { value: 0 },
+  snow: { value: 0 },
+  ice: { value: 0 }, // 1: one can stand on the canals
+  // the lamps nearest to the player: place and strength
+  lamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1e3, 0, 0)) },
   season: { value: 0 }, // 0 summer, 1 autumn, 2 winter, 3 spring
   sunD: { value: new THREE.Vector3(0, 1, 0) },
   // water: level near the player, its colour, whether the eye is below it, and how wet the lens is

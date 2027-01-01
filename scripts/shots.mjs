@@ -37,7 +37,7 @@ for (const name of names) {
     await page.goto(`http://localhost:4179/?shot=${name}`);
     await page.waitForFunction(() => document.body.dataset.shot, null, { timeout: 240_000 });
     const state = await page.evaluate(() => document.body.dataset.shot);
-    await page.screenshot({ path: `${values.out}/${name}.png` });
+    await page.screenshot({ path: `${values.out}/${name}.png`, timeout: 120_000 });
     if (state != 'ready') throw new Error(state);
     if (errors.length) throw new Error(errors[0]);
     console.log(`${name}: ${((Date.now() - began) / 1000).toFixed(1)} s`);

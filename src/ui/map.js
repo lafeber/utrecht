@@ -4,21 +4,7 @@ import { toRD } from '../state.js';
 import { PLACES } from '../places.js';
 import { P } from '../player/player.js';
 import { tiles } from '../world/tiles.js';
-const MC = [
-  [214, 210, 200],
-  [120, 170, 205],
-  [168, 196, 130],
-  [130, 168, 100],
-  [245, 243, 238],
-  [255, 255, 255],
-  [222, 130, 115],
-  [226, 222, 210],
-  [150, 145, 142],
-  [176, 120, 100],
-  [250, 246, 235],
-  [90, 86, 80],
-  [90, 86, 80],
-];
+import { MC } from './colours.js';
 export function miniTile(low, up) {
   const c = document.createElement('canvas'),
     s = (c.width = c.height = RES / 2),
@@ -38,8 +24,8 @@ export function miniTile(low, up) {
 }
 const mg = $('map').getContext('2d');
 export function drawMap(target) {
-  const S = 352,
-    k = 1.5;
+  const S = 264,
+    k = 1.25;
   mg.setTransform(1, 0, 0, 1, 0, 0);
   mg.fillStyle = '#d6d2c8';
   mg.fillRect(0, 0, S, S);
@@ -52,7 +38,7 @@ export function drawMap(target) {
     let dx = p.x - X,
       dy = Y - p.y,
       d = Math.hypot(dx, dy),
-      m = 105;
+      m = 95;
     if (d > m) {
       if (p != target) continue;
       dx *= m / d;

@@ -197,3 +197,12 @@ kind('van', [[van, mats.car]], {
   max: 60,
   place: (o, r, [I], n, s) => paint(I, n, [0xeceae4, 0xeceae4, 0x2b4a78, 0xd0a02c, 0x4a4d50][Math.floor(s * 5)]),
 });
+kind(
+  'lamp',
+  [
+    [G.lamp, mats.prop],
+    [G.head, mats.lampHead, false],
+    [G.pool, mats.pool, false],
+  ],
+  { far: 300, max: 700 },
+);

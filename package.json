@@ -13,6 +13,8 @@
     "assets": "node scripts/assets.mjs",
     "credits": "node scripts/credits.mjs",
     "shots": "node scripts/shots.mjs",
+    "ride": "node scripts/ride.mjs",
+    "map": "node scripts/map.mjs",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "node --test tests/*.test.mjs && node scripts/credits.mjs --check",

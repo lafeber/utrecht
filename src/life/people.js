@@ -55,7 +55,7 @@ for (const [kind, count] of Object.entries(N))
       on: false,
     });
   }
-const may = (k, c) => (k == 'ride' ? c == 5 || c == 6 || c == 10 : c == 4 || c == 10),
+const may = (k, c) => (k == 'ride' ? c == 5 || c == 6 || c == 10 : c == 4 || c == 10 || (c == 1 && U.ice.value > 0.5)),
   level = (q, x, z) => {
     if (!may(q.kind, cls(x, z))) return false;
     return Math.abs(floor(x, z, q.y + 0.5).h - q.y) < 0.6;
@@ -384,6 +384,11 @@ function draw(q, now) {
     }
   }
 }
+/** Who is near enough to hear: those who sit or talk, or those who cycle. */
+export const crowdNear = (x, z, r, cycling = false) =>
+  list
+    .filter(q => q.on && (cycling ? q.kind == 'ride' : q.kind == 'sit' || q.mate) && Math.hypot(q.x - x, q.z - z) < r)
+    .map(q => ({ x: q.x, z: q.z, fem: q.look.fem }));
 /** Sends everyone away, so they come back around the new spot. */
 export function resetPeople() {
   for (const q of list) {
