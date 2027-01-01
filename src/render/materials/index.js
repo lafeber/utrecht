@@ -17,6 +17,13 @@ function glow() {
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
+// doors of vehicles slide out and along; aOpen: how far those on the right and the left are open, whether this part shows
+// head lights (1) or tail lights (-1), and how much light there is inside
+const OPEN = `if(aDoor.y!=0.){float o_=aDoor.y>0.?aOpen.x:aOpen.y;transformed.z+=aDoor.x*o_;transformed.x+=aDoor.y*.075*smoothstep(0.,.15,o_);}`,
+  DOORS = [
+    ['vec3', 'aDoor'],
+    ['vec4', 'aOpen'],
+  ];
 export const mats = {
   // what lies beyond the loaded tiles: a hazy suggestion of more city
   beyond: patch(
@@ -52,6 +59,31 @@ export const mats = {
     [],
     'float dk=max(C.r,max(C.g,C.b));gR=dk<.02?.06:.28;',
   ),
+  coach: patch(
+    std({ vertexColors: true, roughness: 0.34, metalness: 0.08, side: THREE.DoubleSide }),
+    DOORS,
+    `float L=v_aDoor.y==0.?floor(v_aDoor.z+.5):0.;
+    if(L==1.){float on=step(.5,v_aOpen.z);C=mix(vec3(.55),vec3(1.),on);gE+=vec3(1.,.93,.8)*on*(.45+3.*uNight);}
+    else if(L==2.){float on=step(v_aOpen.z,-.5);C*=mix(.35,1.,on);gE+=vec3(1.,.04,.015)*on*(.3+1.6*uNight);}
+    else if(L==3.){gE+=vec3(1.,.95,.86)*(.25+1.2*uNight)*v_aOpen.w;}
+    else if(L==4.){gR=.75;gE+=C*vec3(1.,.95,.86)*(.2+.5*uNight)*v_aOpen.w;}
+    else{C*=.93+.1*fbm(vL.yz*1.3);C*=mix(.72,1.,smoothstep(.2,1.5,vL.y));gR=mix(.62,gR,smoothstep(.3,1.3,vL.y));}`,
+    { wet: true, vertex: OPEN },
+  ),
+  // windows one can look through: clear from the front, a mirror from the side
+  pane: patch(
+    std({
+      color: 0x0b1114,
+      roughness: 0.04,
+      metalness: 0.1,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+    }),
+    DOORS,
+    `float fr=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.);diffuseColor.a=mix(.3,.9,fr);`,
+    { vertex: OPEN },
+  ),
   // small lamps on a string
   bulb: patch(std({ color: 0xffe2b0 }), [], 'gE+=vec3(1.,.66,.3)*(.25+5.*uNight);'),
   // cornices, pipes, chimneys: painted wood, stone, zinc; a little weathered
@@ -75,3 +107,10 @@ export const mats = {
 /** The boards of one tile, with the names that are on them. */
 export const signBoards = names =>
   patch(std({ map: signs(names), roughness: 0.5, side: THREE.DoubleSide }), [], 'gE+=C*uNight*.55;');
+
+/** Signs with lamps that say where a bus or train goes: a sheet of 4 columns, aCell tells which one. */
+export const lampSigns = (map, rows) =>
+  patch(std({ map, roughness: 0.4 }), [['float', 'aCell']], 'gE+=C*(1.1+.5*uNight);C*=.25;', {
+    snow: false,
+    vertex: `vMapUv=(vec2(mod(aCell,4.),${rows}.-1.-floor(aCell/4.))+uv)/vec2(4.,${rows}.);`,
+  });

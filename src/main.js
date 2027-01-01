@@ -33,7 +33,8 @@ import { updateScatter } from './props/scatter.js';
 import { updateTrees } from './props/trees.js';
 import { people } from './life/people.js';
 import { moveBirds } from './life/birds.js';
-import { bump, moveTraffic } from './life/traffic.js';
+import { carry } from './player/ride.js';
+import { bump, moveTraffic, rides } from './life/traffic.js';
 import { listen } from './world/sound.js';
 import { PLACES } from './places.js';
 import { lookAround } from './player/actions.js';
@@ -148,7 +149,8 @@ function advance(now, dt) {
   }
   if (photo.on) return still(dt);
   moveTraffic(dt, P);
-  if (game.mode == 'play' && !P.swim && bump(P)) P.v *= 0.9;
+  if (P.ride) carry(dt);
+  else if (game.mode == 'play' && !P.swim && bump(P)) P.v *= 0.9;
   people(dt, P);
   moveBirds(dt, P);
   updateMill(dt);
@@ -217,6 +219,7 @@ if (shotName) {
 }
 // for the console and the tests
 window.__game = {
+  rides,
   P,
   game,
   tiles,

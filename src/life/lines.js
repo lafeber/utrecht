@@ -1,7 +1,7 @@
 // Where a bus, a tram or a train is, from its line and the timetable. Without the scene, so it can be tested.
 let id = 0;
 /** Unpacks a line: points and stops in RD metres, lengths along it, and the times at which one leaves, in seconds. */
-export function measure(l, from) {
+export function measure(l, from, names = []) {
   const pts = [],
     sum = [0],
     box = [1e9, 1e9, -1e9, -1e9];
@@ -46,7 +46,8 @@ export function measure(l, from) {
       }
       return null;
     },
-    stops = [];
+    stops = [],
+    halts = [];
   for (let i = 0; i < l.stops.length; i += 2) {
     // the nearest place on the line, no further back than the last stop
     const x = l.stops[i] + from[0],
@@ -58,11 +59,14 @@ export function measure(l, from) {
         q = Math.hypot(p[0] - x, p[1] - y);
       if (q < best - 0.5) ((best = q), (d = k));
     }
-    if (best < 60) stops.push(d);
+    if (best < 60) {
+      stops.push(d);
+      halts.push(names[l.names?.[i / 2]] ?? '');
+    }
   }
   let t = 0;
   const times = l.at.map(v => (t += v) * 60);
-  return { id: id++, name: l.name, to: l.to, type: l.type, box, length, at, near, stops, times };
+  return { id: id++, name: l.name, to: l.to, type: l.type, box, length, at, near, stops, halts, times };
 }
 /** How long a ride takes up to d metres: driving, and waiting at each stop before it. */
 const duration = (l, speed, dwell) => l.length / speed + l.stops.length * dwell;
@@ -71,12 +75,15 @@ export function runs(l, now, speed, dwell) {
   const D = duration(l, speed, dwell) + 400;
   return l.times.filter(t => now >= t - 1 && now < t + D);
 }
-/** Where a ride is t seconds after it left: { d: metres along the line, v: speed }, or null when it is over. */
+/**
+ * Where a ride is t seconds after it left, or null when it is over: { d: metres along the line, v: speed, stop: the number
+ * of the stop it is at or on its way to, wait: how long it will stand there still }.
+ */
 export function along(l, t, speed, dwell) {
   if (t < 0) return null;
   let d = 0,
     left = t;
-  for (const s of [...l.stops, l.length]) {
+  for (const [stop, s] of [...l.stops, l.length].entries()) {
     const need = (s - d) / speed;
     if (left < need) {
       // it pulls up and slows down smoothly between two stops
@@ -84,12 +91,12 @@ export function along(l, t, speed, dwell) {
         ramp = Math.min(0.45, 9 / Math.max(need, 1)),
         e = q < ramp ? (q * q) / (2 * ramp) : q > 1 - ramp ? 1 - ramp - ((1 - q) * (1 - q)) / (2 * ramp) : q - ramp / 2,
         k = 1 / (1 - ramp);
-      return { d: d + (s - d) * Math.min(1, e * k), v: speed * Math.min(1, q / ramp, (1 - q) / ramp) };
+      return { d: d + (s - d) * Math.min(1, e * k), v: speed * Math.min(1, q / ramp, (1 - q) / ramp), stop, wait: 0 };
     }
     left -= need;
     d = s;
     if (s == l.length) return null;
-    if (left < dwell) return { d, v: 0 };
+    if (left < dwell) return { d, v: 0, stop, wait: dwell - left };
     left -= dwell;
   }
   return null;

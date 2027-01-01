@@ -6,7 +6,7 @@ on:
       job:
         description: What to make
         type: choice
-        options: [city, scans, sample, life, shops]
+        options: [city, scans, sample, life, shops, lines]
         default: city
   push:
     branches: [main]
@@ -77,7 +77,7 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Scans, made small'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" scans
 
-  # Nine tiles of raw data, to work on the baker without fetching everything: here around the Inktpot.
+  # Nine tiles of raw data, to work on the baker without fetching everything: here around the station.
   sample:
     if: inputs.job == 'sample'
     runs-on: ubuntu-latest
@@ -88,13 +88,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: node scripts/raw.mjs sample/raw 680 2276 682 2278 && node scripts/extra.mjs sample/extra 680 2276 682 2278
+      - run: node scripts/raw.mjs sample/raw 678 2277 680 2280 && node scripts/extra.mjs sample/extra 678 2277 680 2280
       - run: |
           cd sample && git init -q -b raw-extra && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Sample of the extra data'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" raw-extra
 
-  # Trees, leaves, skies and lines of public transport.
+  # Trees, leaves and skies.
   life:
     if: inputs.job == 'life'
     runs-on: ubuntu-latest
@@ -108,7 +108,7 @@ jobs:
       - run: node scripts/life.mjs life
       - run: |
           cd life && git init -q -b life && git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Trees, leaves, skies and lines'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Trees, leaves and skies'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" life
 
   # Shops and cafes from OpenStreetMap.
@@ -126,3 +126,19 @@ jobs:
           cd shops && git init -q -b shops && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Shops and cafes from OpenStreetMap'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shops
+
+  # Lines and stops of buses, trams and trains.
+  lines:
+    if: inputs.job == 'lines'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir lines && node scripts/lines.mjs lines/lines.json
+      - run: |
+          cd lines && git init -q -b lines && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Lines of public transport'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" lines

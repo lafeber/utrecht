@@ -14,9 +14,10 @@ import { clip, cutLine, facade } from './facade.mjs';
 import { furnish } from './street.mjs';
 import { roofColour } from './photo.mjs';
 import { DOM, LOOKS, MILL } from '../../src/world/landmarks.js';
-import { DOM_DARK, DOM_FAR, domtoren } from './domtoren.mjs';
+import { DOM_DARK, DOM_FAR, domtoren, saucer } from './domtoren.mjs';
 import { DOMKERK, gothic } from './landmarks.mjs';
 import { boards, settle, useOf } from './shops.mjs';
+import { build as station, roofOf } from './station.mjs';
 import { gather, terrain } from './terrain.mjs';
 import { dress, roofs, Trim } from './trim.mjs';
 
@@ -62,6 +63,8 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
   const t = terrain(g),
     { L, level, at } = t;
   // --- what lies where: the lowest layer (code, height) and, on bridges, a second one above it
+  const wells = new Uint8Array(N * N); // stairs in the station
+  for (const f of t.station?.stairs ?? []) scan(f.rings, i => (wells[i] = 1));
   const code = new Uint8Array(N * N),
     height = new Float32Array(N * N).fill(HOLE),
     top = new Uint8Array(N * N),
@@ -70,6 +73,11 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
   const put = (f, c) => scan(f.rings, i => ((code[i] = c), (height[i] = t.fields[f.level][i])));
   const raise = (f, c) =>
     scan(f.rings, i => {
+      if (f.level == 'high') {
+        // a floor above the street, with holes where the stairs go down
+        if (!wells[i]) ((top[i] = c), (topH[i] = t.fields.high[i]));
+        return;
+      }
       const h = t.fields[f.level][i];
       if (deck[i] || (height[i] != HOLE && h - height[i] > 1.2)) {
         top[i] = c;
@@ -84,7 +92,8 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     for (const f of L(name)) {
       const [k, c] = fn(f.p);
       parts.push([f, k, c]);
-      if (f.lev <= 0) put(f, c);
+      // stairs of the station come later: they may lead over a road
+      if (f.lev <= 0 && !(t.station && f.level == 'stair')) put(f, c);
     }
   };
   for (const f of L('waterdeel')) if (f.lev <= 0) scan(f.rings, i => ((code[i] = 1), (height[i] = level)));
@@ -100,7 +109,23 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     parts.push([f, f.p.type == 'steiger' ? 10 : STONE, 4]);
     if (f.lev <= 0 || f.p.type == 'steiger') put(f, 4);
   }
-  for (const f of L('wegdeel')) if (f.level == 'stair') put(f, 4);
+  for (const f of L('kunstwerkdeel_vlak'))
+    if (f.platform != null) {
+      parts.push([f, 3, 4]);
+      put(f, 4);
+    }
+  for (const f of L('wegdeel')) {
+    if (f.level != 'stair') continue;
+    if (!t.station) put(f, 4);
+    else
+      scan(f.rings, i => {
+        // high enough to pass below: then the street, or the platform, goes on there
+        const h = t.fields.stair[i],
+          low = height[i] == HOLE ? t.fields.street[i] : height[i];
+        if (h - low > 2.6) ((top[i] = 4), (topH[i] = h), (code[i] ||= 7), (height[i] = low));
+        else ((code[i] = 4), (height[i] = h));
+      });
+  }
   // bridges: the BGT cuts the canal there, so put the water back
   const decks = L('overbruggingsdeel').filter(f => f.p.type_overbruggingsdeel == 'dek' && f.level == 'deck');
   for (const f of L('overbruggingsdeel')) if (f.level == 'low') (parts.push([f, 10, 4]), put(f, 4));
@@ -150,6 +175,12 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     const root = Object.values(f.CityObjects).find(o => o.type == 'Building') ?? Object.values(f.CityObjects)[0],
       flat = (root.geometry ?? []).find(q => String(q.lod) == '0'),
       rings = flat ? flat.boundaries.map(s => s.map(r => r.map(i => V[i]))) : [];
+    // what the register calls a building there is the box around a flight of stairs
+    let all = 0,
+      onStairs = 0;
+    if (t.station) for (const r of rings) scan(r, i => (all++, (onStairs += wells[i])));
+    const gone = onStairs > all * 0.4 && all > 0;
+    if (gone) return { f, V, root, rings: [], gone };
     for (const r of rings) scan(r, i => (foot[i] = 1));
     feet.push(rings);
     // how high the building reaches above each spot
@@ -327,10 +358,51 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     for (const o of order) v(...o);
   };
   const shrubs = [];
+  /** A floor of the station in convex pieces, without the holes for the stairs. */
+  const clipStairs = f => {
+    let list = [];
+    drape(f.rings, 8, tri => list.push(tri.map(p => [...p])));
+    for (const s of t.station.stairs) {
+      const hole = s.rings[0],
+        turn = hole.reduce(
+          (a, p, i) => a + p[0] * hole[(i + 1) % hole.length][1] - hole[(i + 1) % hole.length][0] * p[1],
+          0,
+        ),
+        r = turn > 0 ? hole : [...hole].reverse(),
+        box = [0, 1].flatMap(k => [Math.min(...r.map(p => p[k])), Math.max(...r.map(p => p[k]))]);
+      list = list.flatMap(c => {
+        if (
+          c.every(p => p[0] < box[0]) ||
+          c.every(p => p[0] > box[1]) ||
+          c.every(p => p[1] < box[2]) ||
+          c.every(p => p[1] > box[3])
+        )
+          return [c];
+        const out = [];
+        let rest = c;
+        r.forEach((p, i) => {
+          if (rest.length < 3) return;
+          const q = r[(i + 1) % r.length],
+            l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (l < 0.01) return;
+          const n = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l],
+            o = behind(rest, ...p, -n[0], -n[1]);
+          if (o.length > 2) out.push(o);
+          rest = behind(rest, ...p, ...n);
+        });
+        return out;
+      });
+    }
+    return list;
+  };
   for (const [f, k, c] of parts) {
     const lift = f.lev > 0 && !decks.includes(f) ? 0.012 : c == 10 ? -0.02 : 0,
       step = f.level == 'stair' ? 1 : 4;
-    drape(f.rings, step, tri => {
+    const pieces =
+      f.level == 'high'
+        ? fn => clipStairs(f).forEach(c => c.forEach((_, i) => i > 1 && fn([c[0], c[i - 1], c[i]])))
+        : null;
+    (pieces ?? (fn => drape(f.rings, step, fn)))(tri => {
       for (const p of tri) {
         G.pos.push(p[0], at(f.level, ...p) + lift, -p[1]);
         G.nor.push(...slope(f.level, ...p));
@@ -561,7 +633,7 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
 
   // Stairs are often a metre wide, between railings and low walls: give them their full width, and a way on at both ends.
   const steps = new Uint8Array(N * N);
-  for (const f of L('wegdeel')) if (f.level == 'stair' && f.lev <= 0) scan(f.rings, i => (steps[i] = 1));
+  for (const f of L('wegdeel')) if (f.level == 'stair' && f.lev <= 0 && !t.station) scan(f.rings, i => (steps[i] = 1));
   for (let ring = 0; ring < 3; ring++) {
     const more = [];
     for (let i = N; i < steps.length - N; i++) {
@@ -601,6 +673,7 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     }
     return lo == 99 ? at('street', x, n) : lo;
   };
+  const hall = t.station && roofOf(t.station, foot);
   const styles = [],
     here = settle(
       (shops ?? [])
@@ -608,8 +681,8 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
         .filter(s => Math.abs(s.x) < H + 40 && Math.abs(s.y) < H + 40),
       own.map(o => o.rings),
     );
-  for (const [k, { f, V, root, rings, lines }] of own.entries()) {
-    if (seen.has(f.id)) continue;
+  for (const [k, { f, V, root, rings, lines, gone }] of own.entries()) {
+    if (gone || seen.has(f.id)) continue;
     seen.add(f.id);
     const r = rings[0]?.[0] ?? V;
     let x = 0,
@@ -634,8 +707,22 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     // the windmill has a model of its own, with sails that turn
     if (Math.hypot(x + g.cx - MILL.x, n + g.cy - MILL.y) < MILL.reach && hi - lo > 12) continue;
     const S = styleOf(+root.attributes?.oorspronkelijkbouwjaar || 1950, hi - at('street', x, n), 0, strHash(f.id));
+    // lifts and stairs of the station: plain boxes that end below its roof
+    const under = hall && cell(x, n) >= 0 && hall[cell(x, n)] && V.length < 200;
+    if (under) {
+      const lid = Math.min(hi, at('street', x, n) + 9.5);
+      for (const v of V) v[2] = Math.min(v[2], lid);
+      Object.assign(S, { style: 2, wall: [0.55, 0.57, 0.58], blank: true });
+    }
     const look = hi - lo > 15 && LOOKS.find(q => Math.hypot(x + g.cx - q.x, n + g.cy - q.y) < q.reach);
     if (look) Object.assign(S, { wall: look.wall, piers: look.piers });
+    if (look?.saucer) {
+      const high = V.filter(v => v[2] > hi - 3),
+        [sx, sn] = [0, 1].map(k => high.reduce((a, v) => a + v[k] / high.length, 0) + look.saucer[k]),
+        i = cell(sx, sn),
+        on = i >= 0 && roof[i] != HOLE ? roof[i] : hi - 14;
+      saucer(B, [sx, -sn], on, Math.max(on + 4.5, hi - 9));
+    }
     if (f.id.endsWith(DOM.pand)) {
       const y = at('street', dom[0] + 14, dom[1] + 4);
       domtoren(B, [dom[0], -dom[1]], y, S.seed);
@@ -877,7 +964,7 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
       }
     }
 
-  const loose = furnish({ L, at, spot, inside, hash, trim, parts, terrace, block: blockAt, level });
+  const loose = furnish({ L, at, spot, inside, hash, trim, parts, terrace, block: blockAt, level, station: t.station });
 
   // --- the tile from afar: blocks, tree tops and a small map
   const far = { p: [], c: [], i: [] };
@@ -977,6 +1064,21 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
       t: new Int16Array(tops.map(Math.round)),
     },
   };
+
+  if (t.station) {
+    station({
+      g,
+      S: t.station,
+      built: roof,
+      roof: hall,
+      foot,
+      parts: [...L('kunstwerkdeel_vlak'), ...L('wegdeel')],
+      H,
+      B,
+      behind,
+      clipStairs,
+    });
+  }
 
   // the gallery of the Domtoren: a floor high above the street, between the parapet and the lantern
   if (own.some((o, k) => styles[k]?.dom != null)) {

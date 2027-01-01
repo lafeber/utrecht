@@ -7,6 +7,8 @@ import { polys } from '../../src/world/worker/polygons.js';
 import { BASE, T } from '../../src/config.js';
 import { distance, EDGE, field, fillHoles, HOLE, N, sample, scan } from './grid.mjs';
 
+import { climb, near, prepare } from './station.mjs';
+
 const cache = new Map();
 export function readRaw(dir, tx, ty) {
   const k = `${tx}_${ty}`;
@@ -165,6 +167,7 @@ export function terrain(g) {
       else if (f.lev < 0 && near / cells > 0.6) f.level = 'low'; // the wharf goes on under a bridge
     }
 
+  const station = near(g) ? prepare(g, L) : null;
   const street = Float32Array.from(dtm),
     low = field(),
     stair = field();
@@ -174,7 +177,7 @@ export function terrain(g) {
     for (const f of L(n)) {
       if (f.level == 'low') scan(f.rings, i => (low[i] = f.p.type == 'steiger' ? HOLE : dtm[i]));
       if (f.level == 'stair') scan(f.rings, i => (stair[i] = dtm[i]));
-      if (f.level != 'street') cut(f);
+      if (f.level != 'street' && f.level != 'high') cut(f);
     }
   for (const f of L('scheiding_vlak')) if (f.p.type != 'kademuur' || f.level == 'low') cut(f);
   // whatever else lies deep beside the water does not belong to the street either
@@ -195,6 +198,9 @@ export function terrain(g) {
   if (lowKnown) fillHoles(low);
   else low.fill(level + 0.45);
   if (lowKnown) climbable(L('wegdeel').filter(isStair), stair, street, low, lowMask);
+  if (station) {
+    climb(station, street, stair);
+  }
   fillHoles(stair);
   const soft = Float32Array.from(street);
   for (let r = 1; r < N - 1; r++)
@@ -207,8 +213,8 @@ export function terrain(g) {
       soft[i] = v.length ? (street[i] * 2 + v.reduce((a, b) => a + b, 0)) / (2 + v.length) : street[i];
     }
   for (let i = 0; i < low.length; i++) low[i] = Math.max(low[i], level + 0.25);
-  const fields = { street: soft, low, stair, wall: soft, deck: soft };
-  return { water, wet, level, fields, at: (lv, x, n) => sample(fields[lv], x, n), L };
+  const fields = { street: soft, low, stair, wall: soft, deck: soft, high: station?.high };
+  return { water, wet, level, fields, at: (lv, x, n) => sample(fields[lv], x, n), L, station };
 }
 
 /**

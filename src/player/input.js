@@ -15,20 +15,23 @@ import { act, offer } from './actions.js';
 import { fetchBike, fishing, park } from './bike.js';
 import { boarding } from '../water/boats.js';
 import { disembark, embark, jump, offIce, P, setBike, view } from './player.js';
+import { boardOffer, rideOffer } from './ride.js';
 import './tower.js';
 
 /** On or off the bike. */
 export function bike() {
-  if (P.swim || my.boat || game.mode != 'play') return;
+  if (P.swim || P.ride || my.boat || game.mode != 'play') return;
   if (P.bike) {
     setBike(false);
     park(P);
   } else if (fetchBike(P, U.time.value)) setBike(true);
 }
+offer(rideOffer);
+offer(boardOffer);
 offer(() => my.boat && { text: 'step out', run: disembark });
 offer(() => (P.bike ? null : fishing(P)));
 offer(offIce);
-offer(() => (P.bike || P.climb || U.ice.value ? null : boarding(P, embark)));
+offer(() => (P.bike || P.ride || P.climb || U.ice.value ? null : boarding(P, embark)));
 export const keys = new Set(),
   joy = { x: 0, y: 0, up: 0 };
 addEventListener('keydown', e => {

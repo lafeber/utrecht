@@ -8,6 +8,7 @@ import { geocode, PLACES } from '../places.js';
 import { begin, goTo, P, setBike } from '../player/player.js';
 import { keys } from '../player/input.js';
 import { dist, fmt } from './distance.js';
+import { hail } from '../player/ride.js';
 import { toast } from './toast.js';
 export function panel(on) {
   $('panel').hidden = !on;
@@ -17,6 +18,21 @@ export function panel(on) {
   }
   keys.clear();
   $('msg').textContent = tr('Or choose one of the twelve:');
+  $('along').replaceChildren(
+    ...[
+      ['Bus', 3],
+      ['Tram', 0],
+      ['Train', 2],
+    ].map(([name, type]) => {
+      const b = document.createElement('button');
+      b.textContent = tr(name);
+      b.onclick = () => {
+        panel(false);
+        if (!hail(type)) toast('None of those is under way right now', 'Try another time of the day.', 4000);
+      };
+      return b;
+    }),
+  );
   $('list').replaceChildren(
     ...PLACES.map(p => {
       const li = document.createElement('li'),

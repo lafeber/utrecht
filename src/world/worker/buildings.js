@@ -194,7 +194,7 @@ export function finishWalls(S, B, ground, gate = () => null) {
     const foot = out.h ?? 0;
     // upper walls look out over the neighbours and stay blank, except those above a street and those of church towers
     const base = y0 <= foot + 2.2 || out.walk ? foot : (S.style == 3 || S.piers) && eave - y0 > 5 ? y0 : null;
-    const H = base == null || W < 1.1 || eave - base < 2.4 ? 0 : eave - base,
+    const H = S.blank || base == null || W < 1.1 || eave - base < 2.4 ? 0 : eave - base,
       street = H > 0 && y0 < foot + 0.6 && out.walk,
       // what is behind it: 0 a house, 1 a shop, 2 a cafe, 3 an office. Where nobody told, some old houses are a shop
       use = street ? (S.use ?? ((S.seed * 31.7) % 1 > 0.6 && S.style < 2 ? 1 : 0)) : 0;

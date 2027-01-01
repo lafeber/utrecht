@@ -24,7 +24,7 @@ import { updateScatter } from './props/scatter.js';
 import { updateTrees } from './props/trees.js';
 import { people } from './life/people.js';
 import { moveBirds } from './life/birds.js';
-import { moveTraffic } from './life/traffic.js';
+import { moveTraffic, park } from './life/traffic.js';
 
 const HOURS = [15, 19.7, 23.2];
 export async function takeShot(name) {
@@ -66,6 +66,7 @@ export async function takeShot(name) {
   updateLitter(true);
   random.reset();
   const still = { x: 1e9, y: 0, z: 0, vx: 0, vz: 0, yaw: 0 };
+  for (const v of shot.parked ?? []) park(...v);
   for (let i = 0; i < 240; i++) {
     U.time.value += 1 / 30;
     moveTraffic(1 / 30, still);
