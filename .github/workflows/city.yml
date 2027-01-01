@@ -52,13 +52,19 @@ jobs:
           path: more
           key: more-${{ steps.month.outputs.now }}-${{ hashFiles('scripts/more.mjs') }}
       - run: node scripts/more.mjs more 677 2272 693 2285 || node scripts/more.mjs more 677 2272 693 2285
-      - run: node scripts/bake.mjs raw public/city extra
+      - run: mkdir fronts && node scripts/bake.mjs raw public/city extra
+        env: { FRONTS: fronts/fronts.json }
       - name: Put it on the branch
         run: |
           b="city-$(node -p "require('fs').readFileSync('src/world/format.js','utf8').match(/VERSION = (\d+)/)[1]")"
           cd public/city && git init -q -b "$b" && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Finished city'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$b"
+      - name: Fronts, to compare with photos
+        run: |
+          cd fronts && git init -q -b fronts && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Fronts of the finished city'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" fronts
 
   # Scans of materials and skies, made small; copy them from the branch "scans" to src/assets/scans.
   scans:

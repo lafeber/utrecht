@@ -735,6 +735,8 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     S.roofs = [];
     S.church = f.id.endsWith(DOMKERK);
     S.shops = here[k];
+    S.pand = f.id.replace(/\D/g, '').slice(-16);
+    S.year = +root.attributes?.oorspronkelijkbouwjaar || 0;
     if (uses) S.use = useOf(S.shops) ?? uses.get(f.id.replace(/\D/g, '').slice(-16)) ?? 0;
     if (photos) {
       const px = [[], []];
@@ -817,12 +819,19 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
       const i = cell(x, -z);
       return i >= 0 && pass[i] ? height[i] + PASS : null;
     };
-  const terrace = [];
+  const terrace = [],
+    faces = [];
   for (const S of mine) {
     finishWalls(S, B, ground, gate);
     const fronts = S.groups.filter(g => g.street),
       main = fronts.reduce((a, b) => (!a || b.W > a.W ? b : a), null);
     if (main) main.main = true;
+    // for who looks up what they are made of: the building, the middle in RD, which way it looks, width, height, year, colour
+    for (const q of fronts) {
+      if (q.W < 2.5) continue;
+      const [fx, fz] = q.at(q.u0 + q.W / 2);
+      faces.push([S.pand, fx + g.cx, g.cy - fz, q.n[0], -q.n[2], q.W, q.H, S.year, ...S.wall]);
+    }
     const names = boards(S.shops, fronts);
     for (const g of S.groups)
       for (const p of dress(trim, S, g, ring => brick(ring, S, B), names[fronts.indexOf(g)]).terrace) {
@@ -1151,7 +1160,7 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     u: [B.uv, 2, 'i16', 128],
     a: [B.par, 4, 'f32', 1],
   });
-  return { near: pack({ v: 1, tx, ty, count, water: level, names: trim.names }, arrays), far: distant };
+  return { near: pack({ v: 1, tx, ty, count, water: level, names: trim.names }, arrays), far: distant, faces };
 }
 
 /** The part of a flat shape behind the line through (px, py) that looks towards (nx, ny). */
