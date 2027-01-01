@@ -17,6 +17,7 @@ import { loadScans } from './render/scans.js';
 import { draw } from './render/post.js';
 import { level, watch } from './render/quality.js';
 import { choices, circle, glide, LENGTH, STARTS, takeOff } from './flight.js';
+import { updateMill } from './props/mill.js';
 import { updateFinds } from './props/finds.js';
 import { count } from './ui/meter.js';
 import { open, recall } from './ui/menu.js';
@@ -150,6 +151,7 @@ function advance(now, dt) {
   if (game.mode == 'play' && !P.swim && bump(P)) P.v *= 0.9;
   people(dt, P);
   moveBirds(dt, P);
+  updateMill(dt);
   updateTrees();
   updateScatter();
   updateLitter();

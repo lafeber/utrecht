@@ -140,6 +140,15 @@ const NL = {
     'Een van de kerken die bisschop Bernold in de elfde eeuw rond de Dom wilde.',
   'The largest brick building in the country, headquarters of ProRail. Look for the UFO on the roof.':
     'Het grootste bakstenen gebouw van het land, hoofdkantoor van ProRail. Zoek de ufo op het dak.',
+  'The city museum in a former convent, across the street from the Nijntje Museum.':
+    'Het museum van de stad in een oud klooster, aan de overkant van het Nijntje Museum.',
+  'An observatory built on a 16th-century bastion. The Dutch weather institute KNMI began here.':
+    'Een sterrenwacht op een bolwerk uit de zestiende eeuw. Het KNMI is hier begonnen.',
+  'The railway museum, in the 1874 Maliebaan station.': 'Het museum over het spoor, in het Maliebaanstation uit 1874.',
+  'Gerrit Rietveld designed this house in 1924 with Truus Schröder. It is a UNESCO World Heritage site.':
+    'Gerrit Rietveld ontwierp dit huis in 1924 samen met Truus Schröder. Het is werelderfgoed van UNESCO.',
+  'One of the tallest windmills in the country, in the middle of the Vogelenbuurt.':
+    'Een van de hoogste windmolens van het land, midden in de Vogelenbuurt.',
 };
 export const KEYS = {
   en: [

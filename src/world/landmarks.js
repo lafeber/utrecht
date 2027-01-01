@@ -7,3 +7,5 @@ export const DOM = {
   gallery: 70,
   half: 8,
 };
+/** The windmill Rijn en Zon; its model is src/props/mill.js, and the block that 3DBAG has for it is left out. */
+export const MILL = { x: 136384, y: 456823, reach: 9 };

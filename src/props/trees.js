@@ -243,7 +243,7 @@ const wood = patch(
     vec3 gold=mix(vec3(.62,.36,.05),vec3(.5,.13,.03),step(.6,fract(vSeed*3.7+id*.3)));C=mix(C,gold*(.45+l*2.2),autumn*smoothstep(.05,.5,fract(id*3.1+vSeed)));
     C=mix(C,C*vec3(1.25,1.3,.8),spring);C*=1.3*mix(v_aP.x,1.,.3);gR=.72;
     // light that shines through a leaf from behind
-    vec3 tv=normalize((vec4(-vViewPosition,0.)*viewMatrix).xyz);gE=C*uSunC*vec3(1.1,1.25,.5)*pow(max(dot(tv,uSunD),0.),3.)*(1.-uNight)*1.5*v_aP.x;`,
+    vec3 tv=normalize((vec4(-vViewPosition,0.)*viewMatrix).xyz);gE=C*uSunC*vec3(1.1,1.25,.5)*pow(max(dot(tv,uSunD),0.),3.)*(1.-uNight)*.85*v_aP.x;`,
     {
       head: 'uniform float uWind,uSeason;varying float vSeed;',
       vertex: `vSeed=fract(dot((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz,vec2(.137,.091)));${WIND}

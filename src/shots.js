@@ -19,6 +19,7 @@ import { updateWater } from './water/index.js';
 import { splash, updateSplash } from './water/splash.js';
 import { U } from './render/uniforms.js';
 import { updateLitter } from './props/litter.js';
+import { updateMill } from './props/mill.js';
 import { updateScatter } from './props/scatter.js';
 import { updateTrees } from './props/trees.js';
 import { people } from './life/people.js';
@@ -90,6 +91,7 @@ export async function takeShot(name) {
       updateSplash(1 / 60);
     }
   }
+  updateMill(1);
   drawFloats();
   drawBoats();
   U.under.value = shot.under ? 1 : 0;
