@@ -6,7 +6,7 @@ on:
       job:
         description: What to make
         type: choice
-        options: [city, scans, sample, life, shops, lines]
+        options: [city, scans, sample, life, shops, lines, streetviews, walls, walls-cut]
         default: city
   push:
     branches: [main]
@@ -15,6 +15,7 @@ on:
         'scripts/city/**',
         'scripts/bake.mjs',
         'scripts/data/shops.json',
+        'scripts/data/walls.json',
         'scripts/raw.mjs',
         'scripts/extra.mjs',
         'scripts/more.mjs',
@@ -52,13 +53,19 @@ jobs:
           path: more
           key: more-${{ steps.month.outputs.now }}-${{ hashFiles('scripts/more.mjs') }}
       - run: node scripts/more.mjs more 677 2272 693 2285 || node scripts/more.mjs more 677 2272 693 2285
-      - run: node scripts/bake.mjs raw public/city extra
+      - run: mkdir fronts && node scripts/bake.mjs raw public/city extra
+        env: { FRONTS: fronts/fronts.json }
       - name: Put it on the branch
         run: |
           b="city-$(node -p "require('fs').readFileSync('src/world/format.js','utf8').match(/VERSION = (\d+)/)[1]")"
           cd public/city && git init -q -b "$b" && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Finished city'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$b"
+      - name: Fronts, to compare with photos
+        run: |
+          cd fronts && git init -q -b fronts && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Fronts of the finished city'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" fronts
 
   # Scans of materials and skies, made small; copy them from the branch "scans" to src/assets/scans.
   scans:
@@ -142,3 +149,106 @@ jobs:
           cd lines && git init -q -b lines && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Lines of public transport'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" lines
+
+  # A list of the open street photos of Mapillary. Needs the secret MAPILLARY_TOKEN.
+  streetviews:
+    if: inputs.job == 'streetviews'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir views && node scripts/streetviews.mjs views/views.json
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+      - run: |
+          cd views && git init -q -b streetviews && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'List of street photos on Mapillary, CC BY-SA 4.0'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" streetviews
+
+  # What is in those photos: wall, window, sky, tree. The first step of scripts/walls. Needs the branches fronts and streetviews.
+  walls:
+    if: inputs.job == 'walls'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      matrix:
+        part:
+          [
+            '0/16',
+            '1/16',
+            '2/16',
+            '3/16',
+            '4/16',
+            '5/16',
+            '6/16',
+            '7/16',
+            '8/16',
+            '9/16',
+            '10/16',
+            '11/16',
+            '12/16',
+            '13/16',
+            '14/16',
+            '15/16',
+          ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q opencv-python-headless scipy transformers pillow torch torchvision --extra-index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          git fetch -q --depth 1 origin fronts && git show FETCH_HEAD:fronts.json > fronts.json
+          git fetch -q --depth 1 origin streetviews && git show FETCH_HEAD:views.json > views.json
+      - run: python -u scripts/walls/look.py fronts.json views.json "walls/part-${PART%/*}" "$PART"
+        env:
+          PART: ${{ matrix.part }}
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: walls-${{ strategy.job-index }}
+          path: walls
+          retention-days: 3
+
+  walls-together:
+    needs: walls
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: walls, pattern: walls-*, merge-multiple: true }
+      - run: |
+          b=walls-look
+          cd walls && git init -q -b "$b" && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'What is in street photos on Mapillary, CC BY-SA 4.0, makers in cameras.json'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$b"
+
+  # The next steps: put the photos in the right place and cut the fronts out of them.
+  walls-cut:
+    if: inputs.job == 'walls-cut'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q opencv-python-headless scipy numba
+      - run: |
+          git fetch -q --depth 1 origin fronts && git show FETCH_HEAD:fronts.json > fronts.json
+          git fetch -q --depth 1 origin streetviews && git show FETCH_HEAD:views.json > views.json
+          git clone -q --depth 1 -b walls-look "https://github.com/${{ github.repository }}" look
+      - run: node scripts/get-city.mjs
+      - run: mkdir walls && python -u scripts/walls/place.py views.json look public/city walls/places.json
+      - run: python -u scripts/walls/cut.py fronts.json views.json look walls/places.json walls
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+      - run: |
+          cd walls && git init -q -b walls && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Walls in street photos on Mapillary, CC BY-SA 4.0, makers in makers.json'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" walls

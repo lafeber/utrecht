@@ -4,11 +4,12 @@
 
 ## The city
 
-- [3DBAG](https://docs.3dbag.nl/en/copyright) by tudelft3d and 3DGI. CC BY 4.0. Shapes, roofs, heights and build years of all buildings; cut into tiles, given invented windows, doors and colours.
+- [3DBAG](https://docs.3dbag.nl/en/copyright) by tudelft3d and 3DGI. CC BY 4.0. Shapes, roofs, heights and build years of all buildings; cut into tiles, given invented windows and doors.
 - [Basisregistratie Grootschalige Topografie (BGT)](https://www.pdok.nl/introductie/-/article/basisregistratie-grootschalige-topografie-bgt-) by Kadaster and the bronhouders, via PDOK. CC0 1.0. Ground, water, bridges, trees, lamp posts and bollards; cut into tiles.
 - [Actueel Hoogtebestand Nederland (AHN)](https://www.ahn.nl/) by Rijkswaterstaat, the water authorities and the provinces, via PDOK. Open data. Height of streets, wharves, stairs and trees; holes filled, cut into tiles.
 - [Luchtfoto (aerial photo)](https://www.pdok.nl/introductie/-/article/pdok-luchtfoto-rgb-open-) by Beeldmateriaal Nederland, via PDOK. CC BY 4.0. Only used to give every roof its own average colour.
 - [Basisregistratie Adressen en Gebouwen (BAG)](https://www.pdok.nl/introductie/-/article/basisregistratie-adressen-en-gebouwen-ba-1) by Kadaster and the municipalities, via PDOK. Public domain. Tells which buildings hold a shop, a cafe or an office.
+- [Street photos on Mapillary](https://www.mapillary.com/) by the people who took them: ankeric, tumblecow, mprins, ottor, changchun1, it_s_so_funny, richlv, masterofnoroad, ligfietser, fietsersbond, toho, peewee32, mrey, CasGroenigen, voyage-hors-saison, robot8a, thewizard, ghyze, tosseto, micmin, nextnebula, zeylmans, Lowiekse, tijnvennink, renniepakwhitehat, jopparn, nyanyan, hedyterietmole, xdTAGCLAN, obivankenobi, sander_h, dirkvoets. CC BY-SA 4.0. Only used to measure the colour of walls; no photo is in the game. The colours in scripts/data/walls.json have the same licence.
 - [Bomenkaart (tree map)](https://data.overheid.nl/) by Gemeente Utrecht. CC0 1.0. Kind and year of planting of the trees in the streets, brought back to eight kinds.
 - [GTFS timetable](https://gtfs.ovapi.nl/) by OVapi and the public transport companies. CC0 1.0. Routes and departures of one weekday: buses, trams and trains.
 - [PDOK Locatieserver](https://www.pdok.nl/) by Kadaster. Public service. Address search and street names, looked up while you play.

@@ -12,7 +12,7 @@ vec3 s=scan(3,q*.9+id*.37,.6);C*=mix(1.,dot(s,vec3(.4)),.8)*(.82+.36*vn(q*14.)*f
       C*=mix(1.,.5,smoothstep(.45,.8,grime)*.75);C*=.86+.28*fbm(q*.7);
       return C;}
 `;
-// aP: wall width, eave height, building seed, style + 16 if people walk past it + 32 times its use (1 shop, 2 cafe, 3 office)
+// aP: wall width, eave height, building seed, style + 16 if people walk past it + 32 times its use (1 shop, 2 cafe, 3 office) + 128 for plaster
 export const building = patch(
   std({ vertexColors: true, side: THREE.DoubleSide }),
   [
@@ -20,7 +20,7 @@ export const building = patch(
     ['vec4', 'aP'],
   ],
   `
-    vec2 q=v_aU;float W=v_aP.x,H=v_aP.y,sd=v_aP.z,fw=floor(v_aP.w+.5),st=mod(fw,16.),dr=mod(floor(fw/16.),2.),use=floor(fw/32.),px=length(fwidth(q));
+    vec2 q=v_aU;float W=v_aP.x,H=v_aP.y,sd=v_aP.z,fw=floor(v_aP.w+.5),st=mod(fw,16.),dr=mod(floor(fw/16.),2.),use=mod(floor(fw/32.),4.),px=length(fwidth(q));
     if(st==7.){gBump=0.;gR=.55;gE+=vec3(1.,.72,.38)*uNight*.05*C;}
     else if(st==8.){ // dressed stone of mouldings and tracery: smooth, pale where rain washes it, sooty elsewhere
       vec3 s=scan(3,q*1.1+sd,.5);C*=mix(1.,dot(s,vec3(.4)),.5);gBump=.5;float soot=fbm(vec2(q.x*.5,q.y*.16)+3.);
@@ -30,7 +30,7 @@ export const building = patch(
       gE+=C*vec3(1.,.7,.36)*uNight*.32*(.55+.45*fbm(q*vec2(.4,.1)))*exp(-max(q.y-20.,0.)*.006);}
     else if(st<9.){
       // which brick: rough hand-made ones on old houses, neat ones on later ones, plaster on the light ones
-      float light=step(.68,min(C.r,min(C.g,C.b))),pick=fract(sd*53.7);vec3 N=normalize(cross(dFdx(vL),dFdy(vL)));vec2 at=q+vec2(floor(sd*97.)*.37,0.);
+      float light=max(step(.68,min(C.r,min(C.g,C.b))),step(128.,fw)),pick=fract(sd*53.7);vec3 N=normalize(cross(dFdx(vL),dFdy(vL)));vec2 at=q+vec2(floor(sd*97.)*.37,0.);
       if(st==3.){if(C.r>C.b*1.75){vec3 s=scan(1,at,1.);C*=mix(vec3(dot(s,vec3(.3,.6,.1))),s,.5)*(.8+.35*fbm(q*.2+sd*7.));gBump=1.3;}else{C*=blocks(at,px);gBump=1.1;}}
       else if(st==5.){vec3 s=scan(1,at,1.15);C*=mix(vec3(dot(s,vec3(.3,.6,.1))),s,.45);gBump=1.4;}
       else if(light>.5){vec3 s=scan(3,at,1.7);C*=mix(1.,dot(s,vec3(.333)),.45);gBump=.6;}

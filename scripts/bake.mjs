@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { pack, VERSION } from '../src/world/format.js';
 import { Photos } from './city/photo.mjs';
 import { bake } from './city/tile.mjs';
+import { Walls } from './city/walls.mjs';
 
 const [raw, out, extra] = process.argv.slice(2);
 await mkdir(out, { recursive: true });
@@ -27,15 +28,18 @@ if (extra) {
     }
 }
 const shops = JSON.parse(await readFile(new URL('data/shops.json', import.meta.url), 'utf8')).list;
+const walls = new Walls(JSON.parse(await readFile(new URL('data/walls.json', import.meta.url), 'utf8')).list);
+const fronts = [];
 let bytes = 0;
 for (const name of names) {
   const began = Date.now();
   try {
     const [tx, ty] = name.split('_').map(Number);
     if (extra) await photos.around(tx, ty);
-    const { near, far: f } = bake(raw, tx, ty, extra ? photos : null, uses, shops),
+    const { near, far: f, faces } = bake(raw, tx, ty, extra ? photos : null, uses, shops, walls),
       z = gzipSync(near, { level: 9 });
     heights[name] = Math.round(f.y * 100) / 100;
+    fronts.push(...faces.map(q => q.map((v, i) => (i ? Math.round(v * 1000) / 1000 : v))));
     for (const [k, a] of Object.entries(f.arrays)) far[`${name}:${k}`] = a;
     await writeFile(join(out, `${name}.bin`), z);
     tiles.push(name);
@@ -54,3 +58,5 @@ const z = gzipSync(pack({ v: 1, heights }, far), { level: 9 });
 await writeFile(join(out, 'far.bin'), z);
 console.log(`seen from afar: ${Math.round(z.length / 1024)} kB`);
 console.log(`${tiles.length} tiles, ${(bytes / 1e6).toFixed(1)} MB`);
+// every front on a street, for scripts/walls.py, which looks at photos to find out what it is made of
+if (process.env.FRONTS) await writeFile(process.env.FRONTS, JSON.stringify(fronts));

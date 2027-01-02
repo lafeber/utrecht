@@ -56,8 +56,8 @@ function species(x, y) {
 }
 const ARCADE = 4.5; // metres a house may reach out over the pavement; what goes on further is a cellar below the street
 
-/** photos: see photo.mjs; uses: what buildings are for, by the number of the building. Both may be left out. */
-export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
+/** photos: see photo.mjs; uses: what buildings are for, by the number of the building; walls: see walls.mjs. */
+export function bake(dir, tx, ty, photos = null, uses = null, shops = null, walls = null) {
   const g = gather(dir, tx, ty);
   if (!g.own) return null;
   const t = terrain(g),
@@ -715,7 +715,11 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
       Object.assign(S, { style: 2, wall: [0.55, 0.57, 0.58], blank: true });
     }
     const look = hi - lo > 15 && LOOKS.find(q => Math.hypot(x + g.cx - q.x, n + g.cy - q.y) < q.reach);
-    if (look) Object.assign(S, { wall: look.wall, piers: look.piers });
+    // what photos or the neighbours tell about its wall
+    const pand = f.id.replace(/\D/g, '').slice(-16),
+      wall = S.style < 3 && !under && walls?.of(pand, x + g.cx, n + g.cy, S.year, S.seed);
+    if (wall) Object.assign(S, { wall: wall.wall, plaster: wall.plaster });
+    if (look) Object.assign(S, { wall: look.wall, piers: look.piers, plaster: false });
     if (look?.saucer) {
       const high = V.filter(v => v[2] > hi - 3),
         [sx, sn] = [0, 1].map(k => high.reduce((a, v) => a + v[k] / high.length, 0) + look.saucer[k]),
@@ -735,7 +739,8 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     S.roofs = [];
     S.church = f.id.endsWith(DOMKERK);
     S.shops = here[k];
-    if (uses) S.use = useOf(S.shops) ?? uses.get(f.id.replace(/\D/g, '').slice(-16)) ?? 0;
+    S.pand = pand;
+    if (uses) S.use = useOf(S.shops) ?? uses.get(pand) ?? 0;
     if (photos) {
       const px = [[], []];
       for (const o of Object.values(f.CityObjects)) {
@@ -817,12 +822,19 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
       const i = cell(x, -z);
       return i >= 0 && pass[i] ? height[i] + PASS : null;
     };
-  const terrace = [];
+  const terrace = [],
+    faces = [];
   for (const S of mine) {
     finishWalls(S, B, ground, gate);
     const fronts = S.groups.filter(g => g.street),
       main = fronts.reduce((a, b) => (!a || b.W > a.W ? b : a), null);
     if (main) main.main = true;
+    // for who looks up what they are made of: the building, the middle in RD, which way it looks, width, height, year, colour
+    for (const q of fronts) {
+      if (q.W < 2.5) continue;
+      const [fx, fz] = q.at(q.u0 + q.W / 2);
+      faces.push([S.pand, fx + g.cx, g.cy - fz, q.n[0], -q.n[2], q.W, q.H, S.year, ...S.wall]);
+    }
     const names = boards(S.shops, fronts);
     for (const g of S.groups)
       for (const p of dress(trim, S, g, ring => brick(ring, S, B), names[fronts.indexOf(g)]).terrace) {
@@ -1151,7 +1163,7 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null) {
     u: [B.uv, 2, 'i16', 128],
     a: [B.par, 4, 'f32', 1],
   });
-  return { near: pack({ v: 1, tx, ty, count, water: level, names: trim.names }, arrays), far: distant };
+  return { near: pack({ v: 1, tx, ty, count, water: level, names: trim.names }, arrays), far: distant, faces };
 }
 
 /** The part of a flat shape behind the line through (px, py) that looks towards (nx, ny). */
