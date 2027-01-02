@@ -6,7 +6,7 @@ on:
       job:
         description: What to make
         type: choice
-        options: [city, scans, sample, life, shops, lines, streetviews, walls, walls-cut, panes]
+        options: [city, scans, sample, life, shops, lines, streetviews, walls, walls-cut, panes, swatches]
         default: city
   push:
     branches: [main]
@@ -309,3 +309,20 @@ jobs:
           cd panes && git init -q -b panes && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Windows and doors in street photos on Mapillary, CC BY-SA 4.0'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" panes
+
+  # Sheets of free scans, to choose materials from.
+  swatches:
+    if: inputs.job == 'swatches'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: node scripts/swatches.mjs swatches
+      - run: |
+          cd swatches && git init -q -b swatches && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Sheets of free scans (CC0)'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" swatches
