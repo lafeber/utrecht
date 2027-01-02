@@ -1,5 +1,4 @@
 // What the real windows and doors near the player are made of. The models are in props/joinery.js.
-import * as THREE from 'three';
 import { BRICKWORK, LAYOUT, LOOK, MIRROR } from './facade.js';
 import { patch, std } from './patch.js';
 
