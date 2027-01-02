@@ -90,21 +90,63 @@
           "by": "Rob Tuytel, Matterfield",
           "url": "https://polyhaven.com/a/brick_wall_09",
           "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined; height used for relief."
+        },
+        {
+          "name": "grey roof tiles",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/grey_roof_tiles",
+          "licence": "CC0 1.0",
           "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "white stucco",
+          "by": "Amal Kumar",
+          "url": "https://polyhaven.com/a/white_stucco",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined."
+        },
+        {
+          "name": "Bricks060",
+          "by": "Lennart Demes (ambientCG)",
+          "url": "https://ambientcg.com/a/Bricks060",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined; height used for relief."
+        },
+        {
+          "name": "church bricks 02",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/church_bricks_02",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined; height used for relief."
+        },
+        {
+          "name": "Bricks085",
+          "by": "Lennart Demes (ambientCG)",
+          "url": "https://ambientcg.com/a/Bricks085",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined; height used for relief."
+        },
+        {
+          "name": "red bricks 04",
+          "by": "Rob Tuytel",
+          "url": "https://polyhaven.com/a/red_bricks_04",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined; height used for relief."
+        },
+        {
+          "name": "Bricks074",
+          "by": "Lennart Demes (ambientCG)",
+          "url": "https://ambientcg.com/a/Bricks074",
+          "licence": "CC0 1.0",
+          "changes": "Made smaller; colour, slope and roughness joined; height used for relief."
         },
         {
           "name": "medieval red brick",
           "by": "Rob Tuytel",
           "url": "https://polyhaven.com/a/medieval_red_brick",
           "licence": "CC0 1.0",
-          "changes": "Made smaller; colour, slope and roughness joined."
-        },
-        {
-          "name": "brick wall 003",
-          "by": "Rob Tuytel, Dimitrios Savva",
-          "url": "https://polyhaven.com/a/brick_wall_003",
-          "licence": "CC0 1.0",
-          "changes": "Made smaller; colour, slope and roughness joined."
+          "changes": "Made smaller; colour, slope and roughness joined; height used for relief."
         },
         {
           "name": "white plaster rough 01",
@@ -138,13 +180,6 @@
           "name": "bitumen",
           "by": "Rob Tuytel",
           "url": "https://polyhaven.com/a/bitumen",
-          "licence": "CC0 1.0",
-          "changes": "Made smaller; colour, slope and roughness joined."
-        },
-        {
-          "name": "red brick floor",
-          "by": "Charlotte Baglioni",
-          "url": "https://polyhaven.com/a/red_brick_floor",
           "licence": "CC0 1.0",
           "changes": "Made smaller; colour, slope and roughness joined."
         },

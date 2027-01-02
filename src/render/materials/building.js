@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { U } from '../uniforms.js';
-import { BRICKWORK, LAYOUT, LOOK } from './facade.js';
+import { BRICKWORK, LAYOUT, LOOK, MIRROR } from './facade.js';
 import { patch, std } from './patch.js';
 const BLOCKS = `
 // tuff: rough blocks that all weathered in their own way, some replaced by lighter stone
@@ -66,6 +66,9 @@ export const building = patch(
         // lintel and sill, on the face of the wall: bricks on end above old windows, white surrounds on plaster
         float lint=smoothstep(px,-px,max(abs(c.x)-hs.x-.1,abs(c.y-ce.y-hs.y-.11)-.11))*ok*(1.-mo)*(1.-shop);float sill=smoothstep(px,-px,max(abs(c.x)-hs.x-.06,abs(c.y-ce.y+hs.y+.045)-.045))*ok*(1.-door)*(1.-shop);
         if(lint>.01){if(light>.5)C=mix(C,C*1.08,lint);else{vec2 ga=gS;float gr=gR;vec3 s=scan(st<.5?20:8,vec2(c.y-ce.y-hs.y,c.x+.03),1.);vec3 lc=v_col*mix(vec3(dot(s,vec3(.3,.6,.1))),s,.75)*.86;
+          // they fan out from the middle, with pale joints between them
+          float up=c.y-ce.y-hs.y,f=(c.x-c.x/max(hs.x,.1)*up*.34)/.068,j=abs(fract(f)-.5)*.068;lc=v_col*(.62+.5*h21(vec2(floor(f),sd*77.)))*mix(vec3(1.),s,.25);
+          lc=mix(lc,vec3(.42,.4,.36),smoothstep(.029-px,.029+px,j)*.55*(1.-smoothstep(.008,.02,px)));
           if(st<.5&&fract(sd*41.)>.72)lc=mix(lc,vec3(.45,.43,.38),step(abs(c.x),.1)+step(hs.x-.1,abs(c.x)));C=mix(C,lc,lint);gR=mix(gr,gR,lint);gS=mix(ga,vec2(gS.y,gS.x),lint);}}
         C=mix(C,mix(vec3(.3,.31,.33),vec3(.42,.41,.38),step(.5,fract(sd*19.))),sill);
         vec3 brickC=C;vec2 cf=c+k*deep;vec2 d=abs(cf-ce)-hs;float e=max(d.x,d.y),fr=.085;
@@ -85,6 +88,7 @@ export const building = patch(
         V*=mix(1.,mix(.62,1.,smoothstep(0.,deep*1.4,ce.y+hs.y-c.y)),seen*(1.-side_));
         C=mix(C,V,win);gS*=1.-max(win,sill);
         float glass=win*gl*(1.-bar)*(1.-side_)*(1.-isDoor);gR=mix(mix(gR,.55,win),.06,glass);
+        if(glass>.01){vec3 dir=normalize(toF);float F=shiny(dir,Nw)*glass;C*=1.-F;gE+=across(dir,Nw,sd)*F*.8;}
         gE+=lampOf(p.cell,sd)*(.12+room*1.5)*lit*glass*smoothstep(.15,1.,uNight)*1.15;
         if(shop>.5)gE+=vec3(1.,.9,.75)*room*glass*.16*(1.-uNight);
         C=mix(C,paint(mod(floor(look/4.),8.))*.9,smoothstep(px,-px,abs(q.y-H+.1)-.1)*(1.-mo)); // gutter board
@@ -92,7 +96,7 @@ export const building = patch(
     }else if(st==10.){float g=min(C.r,min(C.g,C.b))/max(C.r,.01);vec3 s=g>.75?(fract(sd*31.)<.5?scan(24,q,1.):scan(6,q,1.)):scan(5,q,.62);C*=mix(vec3(dot(s,vec3(.3,.6,.1))),s,.7);gBump=1.4;C*=.78+.44*fbm(q*.8+sd*9.);C=mix(C,vec3(.13,.15,.06),smoothstep(.55,.75,fbm(q*1.3+sd*20.))*.45);}
     else if(st==12.){C*=scan(6,q,1.2)*(.85+.3*vn(q*vec2(1.6,.4)));}
     else{C*=mix(vec3(1.),scan(7,q,.6),.6)*(.75+.5*fbm(q*.35));gR=.9;}`,
-  { scans: true, lib: BLOCKS + LAYOUT + LOOK + BRICKWORK, head: 'varying vec3 vNo;', vertex: 'vNo=normal;' },
+  { scans: true, lib: BLOCKS + LAYOUT + LOOK + BRICKWORK + MIRROR, head: 'varying vec3 vNo;', vertex: 'vNo=normal;' },
 );
 
 /** What throws the shadow of a wall: the wall, with holes where real windows stand in it. */

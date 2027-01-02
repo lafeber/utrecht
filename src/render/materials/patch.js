@@ -68,7 +68,7 @@ export function patch(
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `${wet ? '#define WET\n' : ''}#include <common>\n${attrs.map(([t, n]) => `${n.startsWith('aP') ? 'flat ' : ''}varying ${t} v_${n};`).join('')}varying vec3 vL;uniform float uNight,uTime,uLevel,uUnder,uRain,uDamp,uMist,uSnow;uniform vec4 uLamps[8],uNear;uniform vec3 uSunD,uSunC,uMurk;float gR,gBump;vec3 gE;${NOISE}${scans ? SCAN : ''}${head}${lib}
+        `${wet ? '#define WET\n' : ''}#include <common>\n${attrs.map(([t, n]) => `${n.startsWith('aP') ? 'flat ' : ''}varying ${t} v_${n};`).join('')}varying vec3 vL;uniform float uNight,uTime,uLevel,uUnder,uRain,uDamp,uMist,uSnow;uniform vec4 uLamps[8],uNear;uniform vec3 uSunD,uSunC,uMurk,uHor,uTop;float gR,gBump;vec3 gE;${NOISE}${scans ? SCAN : ''}${head}${lib}
       float brick(vec2 p,vec2 s,float j,out float id){p.y/=s.y;float r=floor(p.y);p.x=p.x/s.x+mod(r,2.)*.5;id=h21(vec2(floor(p.x),r));vec2 f=fract(p),w=vec2(j)/s;vec2 a=smoothstep(vec2(0.),w,f)*smoothstep(vec2(0.),w,1.-f);return a.x*a.y;}`,
       )
       .replace(

@@ -75,8 +75,9 @@ export function openings(L, street, use) {
         if (street && use > 0 && use < 3) {
           what = 'shop';
           hx = L.bw * 0.45;
-          hy = fh * 0.38;
-          cy = fh * 0.44;
+          // up to just below the board with the name
+          hy = (Math.min(fh * 0.82, 2.95) - 0.06) / 2;
+          cy = hy + 0.06;
         }
         if (street && i == L.door) {
           what = 'door';

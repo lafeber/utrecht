@@ -151,7 +151,16 @@ export function dress(T, S, g, emitBrick, shops = []) {
   if (S.style < 2) {
     const u = r(3) < 0.5 ? 0.09 : W - 0.17;
     box(u, u + 0.08, base + 0.05, top - 0.12, 0.03, 0.11, ZINC);
-    if (r(4) < 0.7) box(0, W, base - 0.1, base + 0.34 + r(5) * 0.2, 0.0, 0.035, [0.2, 0.19, 0.18]); // plinth
+    if (r(4) < 0.7) {
+      // a dark plinth between the doors and shop fronts
+      const h = base + 0.34 + r(5) * 0.2;
+      let from = 0;
+      for (const o of [...holes.filter(o => !o.f && o.what != 'window'), { u: W, hx: 0 }]) {
+        const to = o.u - o.hx - (o.hx ? 0.03 : 0);
+        if (to > from + 0.03) box(from, to, base - 0.1, h, 0.0, 0.035, [0.2, 0.19, 0.18]);
+        from = o.u + o.hx + 0.03;
+      }
+    }
   }
   const doorU = off + (L.door + 0.5) * bw;
   if (!use || use == 3) {

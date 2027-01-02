@@ -1,6 +1,6 @@
 // What the real windows and doors near the player are made of. The models are in props/joinery.js.
 import * as THREE from 'three';
-import { BRICKWORK, LAYOUT, LOOK } from './facade.js';
+import { BRICKWORK, LAYOUT, LOOK, MIRROR } from './facade.js';
 import { patch, std } from './patch.js';
 
 // aPa: half size of the opening, its middle above the floor, width of a bay. aPb: height of the storey, cell, style word.
@@ -28,6 +28,7 @@ export const joinery = patch(
     gE+=lampOf(p.cell,sd)*(.12+room*1.5)*lit*smoothstep(.15,1.,uNight)*1.15;if(shop>.5)gE+=vec3(1.,.9,.75)*room*.16*(1.-uNight);
     // old glass is drawn, not floated: what it mirrors wobbles
     float w=st<.5?.035:.008;gQ=vL.xy;gBump=1.;gS=w*(vec2(vn(vL.xy*vec2(5.,2.3)+sd*90.),vn(vL.yx*vec2(4.,3.)+sd*70.))-.5);
+    vec3 dir=normalize(toF),nw=normalize(vNi+Uw*gS.x+vec3(0.,gS.y,0.)+(h21(p.cell+sd)-.5)*.02);float F=shiny(dir,nw);C*=1.-F;gE=gE*(1.-F)+across(dir,nw,sd)*F*.8;
   }else if(part==3.){
     vec2 at=abs(vNl.x)>.5?vec2(vL.z,vL.y+v_aPc.w):vec2(vL.x+v_aPc.z,vL.z);C=stoneOf(wallC,st,sd,light,at,vec2(0.),px)*.92;
   }else if(part==2.){
@@ -40,7 +41,7 @@ export const joinery = patch(
 `,
   {
     scans: true,
-    lib: LAYOUT + LOOK + BRICKWORK,
+    lib: LAYOUT + LOOK + BRICKWORK + MIRROR,
     head: 'varying vec3 vNi,vNl;',
     vertex: `${FIT}vL=transformed;vNl=normal;vNi=normalize((modelMatrix*instanceMatrix*vec4(0.,0.,1.,0.)).xyz);`,
     attrs: 'attribute vec2 aAnc;',

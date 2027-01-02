@@ -48,7 +48,7 @@
     {
       "id": "red_bricks_04",
       "size": 2.5,
-      "by": "?",
+      "by": "Rob Tuytel",
       "relief": 0.014
     },
     {
@@ -116,7 +116,7 @@
     {
       "id": "church_bricks_02",
       "size": 2.0,
-      "by": "?",
+      "by": "Rob Tuytel",
       "relief": 0.018
     },
     {
@@ -129,12 +129,12 @@
     {
       "id": "white_stucco",
       "size": 2.0,
-      "by": "?"
+      "by": "Amal Kumar"
     },
     {
       "id": "grey_roof_tiles",
       "size": 3.0,
-      "by": "?"
+      "by": "Rob Tuytel"
     }
   ],
   "skies": [

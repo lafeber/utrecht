@@ -10,7 +10,7 @@ Pane pane(vec2 q,float W,float H,float fw,vec4 a,vec4 b){
   p.c=vec2(q.x-a.y-(p.cell.x+.5)*p.bw,q.y-(up>.5?a.w+(p.cell.y-1.)*f2:0.));p.g=1.-up;
   p.shop=p.g*dr*step(.5,use)*step(use,2.5);p.door=p.g*dr*step(abs(p.cell.x-dc),.1);p.hs=b.xy;p.ce=vec2(0.,b.z);
   if(p.g>.5){p.hs.y=min(b.y*1.06,p.fh*.34);p.ce.y=max(p.hs.y+.3,min(.72+p.hs.y,p.fh*.56));}
-  if(p.shop>.5){p.hs=vec2(p.bw*.45,p.fh*.38);p.ce.y=p.fh*.44;}
+  if(p.shop>.5){p.hs=vec2(p.bw*.45,(min(p.fh*.82,2.95)-.06)*.5);p.ce.y=p.hs.y+.06;}
   if(p.door>.5){p.hs=vec2(min(.52,p.bw*.42),min(1.22,p.fh*.42));p.ce.y=p.hs.y+.05;}
   p.ok=step(q.y,H-.05)*step(-.1,q.y);return p;}
 // near the player real windows stand in holes: at is the spot itself, in the world
@@ -47,6 +47,9 @@ vec3 roomAt(vec2 cg,vec2 k,Pane p,float sd,float use,float hr){
     vec2 s1=cg+k*.55;vec2 si=floor(s1/vec2(.34,.42));float sh=h21(si+sd*7.);vec2 sf=abs(fract(s1/vec2(.34,.42))-vec2(.5,.38))-vec2(.2+.2*sh,.3*sh+.05);
     vec3 gc=mix(vec3(.5,.42,.32),vec3(fract(sh*7.),fract(sh*13.),fract(sh*29.)),.38)*(.35+.6*fract(sh*41.));float round_=step(.55,fract(sh*17.));float inG=round_>.5?step(length((fract(s1/vec2(.34,.42))-vec2(.5,.3))*vec2(.34,.42)),.05+.08*sh):step(max(sf.x,sf.y),0.);room=mix(room,gc*(1.-.35*fract(s1.x/.34)),inG*step(s1.y,use>1.5?.9:1.5)*step(.25,sh));room=mix(room,vec3(.3,.2,.12),step(fract(s1.y/.42),.05)*step(s1.y,1.5));
   }else if(p.door<.5){
+    // a blind, drawn down some way, or net curtains that let the light through
+    float w=fract(hr*43.);vec2 bl=cg+k*.05;if(w<.24){float low=p.ce.y+p.hs.y*(1.-2.*fract(hr*71.)*.8);room=mix(room,mix(vec3(.72,.69,.6),vec3(.5,.5,.47),step(.5,fract(hr*19.)))*(.94+.06*sin(bl.y*160.)),step(low,bl.y));}
+    else if(w<.44)room=mix(room,vec3(.78,.77,.73)*(.8+.2*sin(bl.x*60.+2.*sin(bl.x*9.+hr*30.))),.72*step(bl.y,p.ce.y+p.hs.y*(w<.36?1.:.1)));
     // curtains, half of the windows; plants on the sill of some
     vec2 cc=cg+k*.07;float cu=smoothstep(p.hs.x*.5,p.hs.x*.56,abs(cc.x))*step(.5,hr);room=mix(room,vec3(.6,.57,.5)*(.72+.28*sin(cc.x*46.+hr*9.)),cu);
     vec2 pl=cg+k*.2-vec2((fract(hr*5.)-.5)*p.hs.x,p.ce.y-p.hs.y+.2);float leaf=length(pl*vec2(1.,.8))-.13-.05*sin(atan(pl.y,pl.x)*7.+hr*20.);
@@ -60,8 +63,17 @@ vec3 lampOf(vec2 cell,float sd){return mix(vec3(1.,.62,.28),vec3(1.,.83,.6),h21(
 export const BRICKWORK = `
 vec3 stoneOf(vec3 C,float st,float sd,float light,vec2 at,vec2 t,float px){
   float pick=fract(sd*53.7);int k;float c=.75;
-  if(light>.5){if(pick<.45){k=22;c=.35;gBump=1.;}else{k=23;c=.3;gBump=1.2;}}
+  if(light>.5){if(pick<.45){k=22;c=.35;gBump=1.;}else{k=23;c=.3;gBump=1.2;vec3 r=scan(3,at*.8+sd*7.,2.3);C*=mix(1.,dot(r,vec3(.333)),.3);}}
   else{gBump=1.25;k=st<.5?(pick<.3?21:pick<.55?1:pick<.82?20:0):st<1.5?(pick<.42?8:pick<.8?20:0):(pick<.6?2:8);}
-  vec2 q=relief(k,at,t,px);float h=heightAt(k,q);vec3 s=scan(k,q,1.);
+  if(k==21)at*=.8;
+  vec2 q=relief(k,at,t,px);float h=heightAt(k,q);vec3 s=scan(k,q,1.);if(k==21)s=mix(vec3(dot(s,vec3(.3,.6,.1))*.25+.75),s,.55);
   C*=mix(vec3(dot(s,vec3(.3,.6,.1))),s,c);return C*mix(1.,.62+.45*h,1.-smoothstep(.004,.012,px));}
+`;
+
+/** What glass mirrors: the sky, and below it the dark houses across the street. d: the way in, n: out of the wall. */
+export const MIRROR = `
+vec3 across(vec3 d,vec3 n,float sd){vec3 r=reflect(d,n);float a=atan(r.x,r.z)*5.,i=floor(a),f=abs(fract(a)-.5);
+  float top=.34+.2*h21(vec2(i,floor(sd*9.)))-.16*f*step(.5,h21(vec2(i,3.)));vec3 sky=mix(uHor,uTop,smoothstep(0.,.75,r.y));
+  return mix(sky*(.07+.1*h21(vec2(floor(a*6.),floor(r.y*28.)))),sky,smoothstep(top-.01,top+.01,r.y));}
+float shiny(vec3 d,vec3 n){return .09+.9*pow(1.-clamp(-dot(d,n),0.,1.),5.);}
 `;

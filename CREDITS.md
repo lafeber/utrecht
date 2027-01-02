@@ -18,15 +18,20 @@
 
 ## Surfaces and skies
 
-- [brick wall 09](https://polyhaven.com/a/brick_wall_09) by Rob Tuytel, Matterfield. CC0 1.0. Made smaller; colour, slope and roughness joined.
-- [medieval red brick](https://polyhaven.com/a/medieval_red_brick) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined.
-- [brick wall 003](https://polyhaven.com/a/brick_wall_003) by Rob Tuytel, Dimitrios Savva. CC0 1.0. Made smaller; colour, slope and roughness joined.
+- [brick wall 09](https://polyhaven.com/a/brick_wall_09) by Rob Tuytel, Matterfield. CC0 1.0. Made smaller; colour, slope and roughness joined; height used for relief.
+- [grey roof tiles](https://polyhaven.com/a/grey_roof_tiles) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined.
+- [white stucco](https://polyhaven.com/a/white_stucco) by Amal Kumar. CC0 1.0. Made smaller; colour, slope and roughness joined.
+- [Bricks060](https://ambientcg.com/a/Bricks060) by Lennart Demes (ambientCG). CC0 1.0. Made smaller; colour, slope and roughness joined; height used for relief.
+- [church bricks 02](https://polyhaven.com/a/church_bricks_02) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined; height used for relief.
+- [Bricks085](https://ambientcg.com/a/Bricks085) by Lennart Demes (ambientCG). CC0 1.0. Made smaller; colour, slope and roughness joined; height used for relief.
+- [red bricks 04](https://polyhaven.com/a/red_bricks_04) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined; height used for relief.
+- [Bricks074](https://ambientcg.com/a/Bricks074) by Lennart Demes (ambientCG). CC0 1.0. Made smaller; colour, slope and roughness joined; height used for relief.
+- [medieval red brick](https://polyhaven.com/a/medieval_red_brick) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined; height used for relief.
 - [white plaster rough 01](https://polyhaven.com/a/white_plaster_rough_01) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined.
 - [sandstone blocks 05](https://polyhaven.com/a/sandstone_blocks_05) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined.
 - [roof 09](https://polyhaven.com/a/roof_09) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined.
 - [roof slates 03](https://polyhaven.com/a/roof_slates_03) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined.
 - [bitumen](https://polyhaven.com/a/bitumen) by Rob Tuytel. CC0 1.0. Made smaller; colour, slope and roughness joined.
-- [red brick floor](https://polyhaven.com/a/red_brick_floor) by Charlotte Baglioni. CC0 1.0. Made smaller; colour, slope and roughness joined.
 - [herringbone brick 03](https://polyhaven.com/a/herringbone_brick_03) by Charlotte Baglioni. CC0 1.0. Made smaller; colour, slope and roughness joined.
 - [brick pavement 04](https://polyhaven.com/a/brick_pavement_04) by Charlotte Baglioni. CC0 1.0. Made smaller; colour, slope and roughness joined.
 - [concrete pavement 02](https://polyhaven.com/a/concrete_pavement_02) by Charlotte Baglioni. CC0 1.0. Made smaller; colour, slope and roughness joined.
