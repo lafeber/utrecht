@@ -52,6 +52,16 @@ Buses, trams and trains are modelled in `src/props/transit.js` (colours after th
 
 The names above the shops are real: `scripts/shops.mjs` fetches them from OpenStreetMap (workflow **City**, job `shops`) and `scripts/city/shops.mjs` finds the front each belongs to. Logos are not copied; letters and colours are made up. Where the BAG knows a shop but OpenStreetMap has no name, the board stays empty.
 
+The colours of walls are measured in open street photos on Mapillary, for the 8% of the buildings that they show well enough. It takes a few steps, all in the workflow **City**:
+
+1. `scripts/streetviews.mjs` (job `streetviews`, needs the secret `MAPILLARY_TOKEN`) lists the photos; the job `city` lists the fronts of the buildings.
+2. `scripts/walls/look.py` (job `walls`) tells wall, window, sky and tree apart in every photo that looks at a front.
+3. `scripts/walls/place.py` (job `walls-cut`) finds out where a photo was really taken: GPS is a few metres off, but the line of the roofs against the sky fits at one spot only.
+4. `scripts/walls/cut.py` (same job) cuts the fronts out, and puts them in the branch `walls`.
+5. `python3 scripts/walls/agree.py <that branch> scripts/data/walls.json` works out the cast of every camera and keeps a colour when the photos of a building agree.
+
+Buildings without a photo take after a measured one nearby from the same time (`scripts/city/walls.mjs`). That is a guess, but one that fits the street.
+
 ## Trees, people and traffic
 
 - **Trees** grow from a few rules per kind (`src/props/trees.js`); the twigs at their ends are photographed leaves, put together by `scripts/leaves.mjs`. The tree map of the municipality says which of eight kinds stands where (`scripts/data/trees.json.gz`).

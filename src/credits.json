@@ -8,7 +8,7 @@
           "by": "tudelft3d and 3DGI",
           "url": "https://docs.3dbag.nl/en/copyright",
           "licence": "CC BY 4.0",
-          "changes": "Shapes, roofs, heights and build years of all buildings; cut into tiles, given invented windows, doors and colours."
+          "changes": "Shapes, roofs, heights and build years of all buildings; cut into tiles, given invented windows and doors."
         },
         {
           "name": "Basisregistratie Grootschalige Topografie (BGT)",
@@ -37,6 +37,13 @@
           "url": "https://www.pdok.nl/introductie/-/article/basisregistratie-adressen-en-gebouwen-ba-1",
           "licence": "Public domain",
           "changes": "Tells which buildings hold a shop, a cafe or an office."
+        },
+        {
+          "name": "Street photos on Mapillary",
+          "by": "the people who took them: ankeric, tumblecow, mprins, ottor, changchun1, it_s_so_funny, richlv, masterofnoroad, ligfietser, fietsersbond, toho, peewee32, mrey, CasGroenigen, voyage-hors-saison, robot8a, thewizard, ghyze, tosseto, micmin, nextnebula, zeylmans, Lowiekse, tijnvennink, renniepakwhitehat, jopparn, nyanyan, hedyterietmole, xdTAGCLAN, obivankenobi, sander_h, dirkvoets",
+          "url": "https://www.mapillary.com/",
+          "licence": "CC BY-SA 4.0",
+          "changes": "Only used to measure the colour of walls; no photo is in the game. The colours in scripts/data/walls.json have the same licence."
         },
         {
           "name": "Bomenkaart (tree map)",
