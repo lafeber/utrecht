@@ -11,7 +11,7 @@ npm install
 npm run dev        # http://localhost:8080
 ```
 
-`npm run build` writes the site to `dist/`; `netlify.toml` does that on Netlify. Opening `index.html` as a file no longer works.
+`npm run build` writes the site to `dist/`. It works from any folder on any host for plain files. The workflow **Publish** puts it on GitHub Pages (https://lafeber.github.io/utrecht/) after every change on `main` and after every new bake; for that, the source under Settings → Pages must be "GitHub Actions". `netlify.toml` does the same on Netlify. Opening `index.html` as a file no longer works.
 
 ## Where things are
 
