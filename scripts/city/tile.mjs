@@ -803,6 +803,11 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null, wall
           // a facade may stand a little outside what is left of the footprint: the BGT and 3DBAG differ by a metre or two
           const inHouse = c >= 0 && byHouse[c] < (roofed || m[2] < t.fields.street[c] + 1.3 ? 0.8 : 3);
           if (c >= 0 && !inHouse && t.wet[c] < 30) return;
+          // the underside of a wall that now runs on down to the street
+          if (!roofed && c >= 0 && byHouse[c] < 0.3 && m[2] < t.fields.street[c] + 2.3) {
+            const n = newell(ring[0]);
+            if (!n || Math.abs(n[1]) > 0.9) return;
+          }
           surface(ring, S, B);
           if (roofed) {
             const n = newell(ring[0]);

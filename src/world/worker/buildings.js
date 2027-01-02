@@ -171,7 +171,6 @@ export function finishWalls(S, B, ground, gate = () => null) {
   for (const walls of joinWalls(S.walls)) {
     const u0 = Math.min(...walls.map(w => w.u0)),
       W = Math.max(...walls.map(w => w.u1)) - u0,
-      y0 = Math.min(...walls.map(w => w.y0)),
       eave = Math.min(...walls.map(w => w.eave)),
       n = walls[0].n,
       big = walls.reduce((a, b) => (b.u1 - b.u0 > a.u1 - a.u0 ? b : a)),
@@ -187,6 +186,12 @@ export function finishWalls(S, B, ground, gate = () => null) {
       if (o.h != null && (out.h == null || (o.walk && !out.walk))) out = o;
     }
     const foot = out.h ?? 0;
+    // the model starts some walls, or parts of them, a metre or two above the street. If the house goes on below, so does
+    // its wall
+    if (out.h != null)
+      for (const w of walls)
+        lower(w, foot - 0.35, foot + 2.2, (x, z) => ground(x - n[0] * 0.7, z - n[2] * 0.7).h == null);
+    const y0 = Math.min(...walls.map(w => w.y0));
     // upper walls look out over the neighbours and stay blank, except those above a street and those of church towers
     const base = y0 <= foot + 2.2 || out.walk ? foot : (S.style == 3 || S.piers) && eave - y0 > 5 ? y0 : null;
     const H = S.blank || base == null || W < 1.1 || eave - base < 2.4 ? 0 : eave - base,
@@ -240,6 +245,18 @@ export function finishWalls(S, B, ground, gate = () => null) {
       if (street) S.fronts.push([w.P, w.u0, w.u1, n]);
     }
   }
+}
+
+/** Draws corners of a wall that are below `lim` down to height y, where `house(x, z)` is true. */
+function lower(w, y, lim, house) {
+  lim = Math.min(lim, w.eave - 0.5);
+  if (w.P.length != w.ring.length || !w.P.some(p => p[1] > y + 0.05 && p[1] < lim)) return;
+  const low = w.P.map(p => p[1] > y + 0.05 && p[1] < lim && house(p[0], p[2]));
+  w.P = w.P.map((p, i) => (low[i] ? [p[0], y, p[2]] : p));
+  w.ring = w.ring.map((p, i) => (low[i] ? [p[0], y] : p));
+  w.co = w.co.map((v, i) => (i % 2 && low[i >> 1] ? y : v));
+  w.ix = earcut(w.co);
+  w.y0 = Math.min(...w.P.map(p => p[1]));
 }
 
 function within(x, y, r) {
