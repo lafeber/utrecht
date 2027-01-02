@@ -6,6 +6,8 @@ const proxy = {
 };
 
 export default defineConfig({
+  // every address relative to the page, so that the game also works in a folder, such as lafeber.github.io/utrecht/
+  base: './',
   define: { __BUILD__: JSON.stringify(Date.now().toString(36)) },
   server: { port: 8080, proxy },
   preview: { port: 8080, proxy },
