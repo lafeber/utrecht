@@ -78,14 +78,14 @@ def ask(url, secret=True):
             time.sleep(2**k)
 
 
-def fetch(pic):
+def fetch(pic, size="thumb_1024_url"):
     """A photo, and how its camera was held. None if Mapillary could not work that out."""
     info = json.loads(
-        ask(f"https://graph.mapillary.com/{pic}?fields=thumb_1024_url,creator,computed_rotation,camera_type,camera_parameters")
+        ask(f"https://graph.mapillary.com/{pic}?fields={size},creator,computed_rotation,camera_type,camera_parameters")
     )
-    if "thumb_1024_url" not in info or "computed_rotation" not in info:
+    if size not in info or "computed_rotation" not in info:
         return None
-    img = cv2.imdecode(np.frombuffer(ask(info["thumb_1024_url"], False), np.uint8), cv2.IMREAD_COLOR)
+    img = cv2.imdecode(np.frombuffer(ask(info[size], False), np.uint8), cv2.IMREAD_COLOR)
     return img, info
 
 

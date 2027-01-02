@@ -44,7 +44,7 @@ node scripts/bake.mjs raw public/city extra
 
 ## Facades, roofs and landmarks
 
-Windows are one flat triangle each, but the shader follows the line of sight into the wall: to the frame, the glass and a room behind it. What sticks out (gables, cornices, awnings, chimneys, dormers) is made by `scripts/city/trim.mjs`, after the age, size and use of each building. The Domtoren is a model of its own in `scripts/city/domtoren.mjs`; stand near it and press F to go up. Buildings whose stone or brick we know are in `LOOKS` in `src/world/landmarks.js`.
+Where windows and doors are is worked out in one place, `src/world/layout.js`. From afar the shader of the wall draws them and follows the line of sight into the wall: to the frame, the glass and a room behind it. Within some 48 m the wall leaves holes, and real windows, doors and shop fronts from `src/props/joinery.js` stand in them (`src/world/windows.js`). What sticks out (gables, cornices, awnings, chimneys, dormers) is made by `scripts/city/trim.mjs`, after the age, size and use of each building. The Domtoren is a model of its own in `scripts/city/domtoren.mjs`; stand near it and press F to go up. Buildings whose stone or brick we know are in `LOOKS` in `src/world/landmarks.js`.
 
 Utrecht Centraal is put together in `scripts/city/station.mjs`: 3DBAG has no model of its hall, so the roof comes from the height model, and platforms, stairs and floors from the BGT.
 
@@ -60,7 +60,9 @@ The colours of walls are measured in open street photos on Mapillary, for the 8%
 4. `scripts/walls/cut.py` (same job) cuts the fronts out, and puts them in the branch `walls`.
 5. `python3 scripts/walls/agree.py <that branch> scripts/data/walls.json` works out the cast of every camera and keeps a colour when the photos of a building agree.
 
-Buildings without a photo take after a measured one nearby from the same time (`scripts/city/walls.mjs`). That is a guess, but one that fits the street.
+6. `scripts/walls/panes.py` (job `panes`) finds the windows and doors in the fronts, and `python3 scripts/walls/grid.py <branch walls> <branch panes> scripts/data/panes.json` makes a tidy layout of them, for some 580 fronts.
+
+Buildings without a photo take after a measured one nearby from the same time (`scripts/city/walls.mjs`, `scripts/city/panes.mjs`). That is a guess, but one that fits the street.
 
 ## Trees, people and traffic
 
@@ -100,7 +102,7 @@ Esc opens the menu (`src/ui/menu.js`), in English or Dutch (`src/ui/lang.js`). T
 
 ## Scanned surfaces and skies
 
-Brick, tiles, paving, grass and skies are photographs from Poly Haven, listed in `src/materials.json`. Their order there is the number the shaders use in `scan(number, ...)`. To change one: edit the list, credit it in `src/credits.json` and run `node scripts/materials.mjs`, which fetches everything and writes `src/assets/scans/`. Until the scans are in, the game shows every surface in its mean colour.
+Brick, tiles, paving, grass and skies are photographs from Poly Haven and ambientCG, listed in `src/materials.json`. Their order there is the number the shaders use in `scan(number, ...)`. To change one: edit the list, credit it in `src/credits.json` and run `node scripts/materials.mjs`, which fetches everything and writes `src/assets/scans/`. Until the scans are in, the game shows every surface in its mean colour.
 
 ## Test views
 

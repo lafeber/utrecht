@@ -30,6 +30,7 @@ import { T } from './config.js';
 import { cls, floor, free, lodTiles, radius, stream, tiles } from './world/tiles.js';
 import { updateLitter } from './props/litter.js';
 import { updateScatter } from './props/scatter.js';
+import { glaze } from './world/windows.js';
 import { updateTrees } from './props/trees.js';
 import { people } from './life/people.js';
 import { moveBirds } from './life/birds.js';
@@ -77,6 +78,7 @@ function still(dt) {
   people(0, P);
   updateTrees();
   updateScatter();
+  glaze(camera.position);
   updateLitter();
   updateSky(dt, true);
   updateLamps(dt);
@@ -156,6 +158,7 @@ function advance(now, dt) {
   updateMill(dt);
   updateTrees();
   updateScatter();
+  glaze(camera.position);
   updateLitter();
   updateWater(dt, focus.x, focus.z, h => {
     stepFloats(h, P.swim ? P : null, my.boat);

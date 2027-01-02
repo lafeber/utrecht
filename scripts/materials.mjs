@@ -1,8 +1,12 @@
-// Fetches the scans named in src/materials.json from Poly Haven and makes them small.
+// Fetches the scans named in src/materials.json from Poly Haven and ambientCG and makes them small.
+// Layers with a relief also get <id>_h.avif: how high every point lies.
 // Textures: <id>_a.avif holds the colour, <id>_n.avif the slope (red, green) and roughness (blue).
 // Skies: <id>.webp holds light, cut off at `range` and stored as a square root; sky.json tells where the sun stood.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import sharp from 'sharp';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { FloatType } from 'three';
@@ -16,11 +20,43 @@ const get = async url => {
 };
 await mkdir(out, { recursive: true });
 
-const means = {};
-for (const { id } of list.textures) {
+// what is there already stays; to fetch something again, throw its files away first
+const { means, skies } = JSON.parse(await readFile(new URL('../src/assets/scans/scans.json', import.meta.url), 'utf8')),
+  has = f => existsSync(new URL(`../src/assets/scans/${f}`, import.meta.url)),
+  makers = {};
+
+/** Colour, slope, roughness and height of a scan, as picture files. */
+async function maps(id, from) {
+  if (from == 'ambientCG') {
+    const dir = mkdtempSync(join(tmpdir(), 'scan')),
+      zip = join(dir, 'a.zip');
+    await writeFile(zip, await get(`https://ambientcg.com/get?file=${id}_1K-JPG.zip`));
+    execFileSync('unzip', ['-q', zip, '-d', dir]);
+    return Promise.all(
+      ['Color', 'NormalGL', 'Roughness', 'Displacement'].map(k => readFile(join(dir, `${id}_1K-JPG_${k}.jpg`))),
+    );
+  }
   const f = JSON.parse(await get(`https://api.polyhaven.com/files/${id}`)),
-    pick = k => get((f[k]['1k'].jpg ?? f[k]['1k'].png).url),
-    [a, n, r] = await Promise.all([pick('Diffuse'), pick('nor_gl'), pick('Rough')]);
+    // not every scan names its maps the same way
+    pick = re => {
+      const k = Object.keys(f).find(k => re.test(k) && f[k]['1k']);
+      if (!k) throw new Error(`${id} has no ${re}: ${Object.keys(f)}`);
+      return get((f[k]['1k'].jpg ?? f[k]['1k'].png).url);
+    };
+  return Promise.all([
+    pick(/^(diff|col|albedo)/i),
+    pick(/^nor_gl/i),
+    pick(/^rough/i),
+    pick(/^disp/i).catch(() => null),
+  ]);
+}
+async function scan({ id, from, relief }) {
+  if (from != 'ambientCG') {
+    const { authors } = JSON.parse(await get(`https://api.polyhaven.com/info/${id}`));
+    makers[id] = Object.keys(authors).join(', ');
+  }
+  if (means[id] && has(`${id}_a.avif`) && (!relief || has(`${id}_h.avif`))) return;
+  const [a, n, r, d] = await maps(id, from);
   const S = 1024,
     raw = (b, c) =>
       sharp(b)
@@ -47,11 +83,26 @@ for (const { id } of list.textures) {
   await sharp(mix, { raw: { width: S, height: S, channels: 3 } })
     .avif({ quality: 68, chromaSubsampling: '4:4:4', effort: 6 })
     .toFile(join(out, `${id}_n.avif`));
+  if (relief) {
+    // stretched, so that the lowest joints are black and the highest bricks white
+    const h = await sharp(d).resize(S, S).greyscale().normalise({ lower: 1, upper: 99 }).raw().toBuffer();
+    await sharp(h, { raw: { width: S, height: S, channels: 1 } })
+      .avif({ quality: 60, effort: 6 })
+      .toFile(join(out, `${id}_h.avif`));
+  }
   console.log(id, means[id].join(' '));
 }
 
-const skies = {};
+const todo = [...list.textures];
+await Promise.all(
+  Array.from({ length: 5 }, async () => {
+    while (todo.length) await scan(todo.shift());
+  }),
+);
+for (const k in means) if (!list.textures.some(t => t.id == k)) delete means[k];
+
 for (const { id } of list.skies) {
+  if (skies[id] && has(`${id}.webp`)) continue;
   const f = JSON.parse(await get(`https://api.polyhaven.com/files/${id}`)),
     b = await get(f.hdri['2k'].hdr.url),
     {
@@ -87,3 +138,4 @@ for (const { id } of list.skies) {
   console.log(id, JSON.stringify(skies[id]));
 }
 await writeFile(join(out, 'scans.json'), JSON.stringify({ means, skies }));
+console.log('makers', JSON.stringify(makers));

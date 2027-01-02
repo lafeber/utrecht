@@ -1,7 +1,7 @@
 // Everything that sticks out of a building: cornices, gables, pipes, awnings, chimneys, dormers. Not in any register: made up,
 // after the age, size and use of each building. Two meshes come out: coloured trim, and boards with names.
 import { hash, strHash } from '../../src/world/worker/random.js';
-import { bays } from '../../src/world/worker/buildings.js';
+import { openings } from '../../src/world/layout.js';
 
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
   cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
@@ -21,6 +21,34 @@ const WHITE = [0.78, 0.76, 0.7],
     [0.5, 0.38, 0.16],
     [0.06, 0.1, 0.2],
     [0.55, 0.52, 0.45],
+  ];
+// Mouldings seen from the side: how far out and how high, in metres.
+const CORNICE = [
+    [0.03, -0.52],
+    [0.07, -0.52],
+    [0.05, -0.44],
+    [0.04, -0.2],
+    [0.1, -0.16],
+    [0.27, -0.1],
+    [0.33, 0],
+    [0.33, 0.03],
+    [0, 0.06],
+  ],
+  GUTTER = [
+    [0.02, -0.2],
+    [0.05, -0.2],
+    [0.06, -0.14],
+    [0.15, -0.12],
+    [0.18, -0.02],
+    [0.18, 0.03],
+    [0.01, 0.03],
+  ],
+  BAND = [
+    [0.01, -0.07],
+    [0.05, -0.04],
+    [0.08, 0.02],
+    [0.08, 0.05],
+    [0.01, 0.08],
   ];
 /** Shape of a cell with a name in src/render/signs.js, and how much of it is left free around the letters. */
 export const CELL = 6;
@@ -107,19 +135,33 @@ export function dress(T, S, g, emitBrick, shops = []) {
       const o = P(u0, v0, d0);
       T.box(o, add(P(u1, v0, d0), o, -1), [0, v1 - v0, 0], add(P(u0, v0, d1), o, -1), c);
     },
+    // a moulding: a profile [out, up] from low to high, drawn out along the front
+    mould = (u0, u1, y, line, c) => {
+      for (let i = 0; i + 1 < line.length; i++) {
+        const [[a, p], [b, q]] = [line[i], line[i + 1]];
+        T.face([P(u0, y + p, a), P(u1, y + p, a), P(u1, y + q, b), P(u0, y + q, b)], c);
+      }
+      // the ends mostly stand against the neighbours: three corners will do
+      const far = line.reduce((m, q) => (q[0] >= m[0] ? q : m)),
+        end = [[0, line[0][1]], far, [0, line.at(-1)[1]]]; // prettier-ignore
+      T.face(end.map(([d, v]) => P(u0, y + v, d)), c); // prettier-ignore
+      T.face(end.map(([d, v]) => P(u1, y + v, d)).reverse(), c); // prettier-ignore
+    },
     out = { terrace: [] };
-  if (H <= 0 || W < 2.6 || S.style > 2) return out;
+  if (H <= 0 || W < 2.6 || S.style > 2 || !g.L) return out;
   const top = base + H,
-    { bw, fh, door, count } = bays(W, H, S);
+    L = g.L,
+    { bw, off, count } = L,
+    use = S.use ?? 0,
+    holes = openings(L, street, use);
   // where wall and roof meet: a cornice on houses with a straight front, else a gutter
   if (flat) {
     const grand = old && r(1) < 0.72;
     if (grand) {
-      box(-0.02, W + 0.02, top - 0.42, top - 0.14, 0.01, 0.1, WHITE);
-      box(-0.05, W + 0.05, top - 0.14, top + 0.02, 0.01, 0.3, WHITE);
+      mould(-0.05, W + 0.05, top, CORNICE, WHITE);
       if (street && r(2) < 0.5)
-        for (let u = 0.35; u < W - 0.2; u += bw / 2) box(u - 0.06, u + 0.06, top - 0.34, top - 0.14, 0.1, 0.24, WHITE);
-    } else if (S.style < 2) box(-0.02, W + 0.02, top - 0.12, top + 0.03, 0.01, 0.17, old ? WHITE : ZINC);
+        for (let u = 0.35; u < W - 0.2; u += bw / 2) box(u - 0.06, u + 0.06, top - 0.33, top - 0.12, 0.04, 0.25, WHITE);
+    } else if (S.style < 2) mould(-0.02, W + 0.02, top, GUTTER, old ? WHITE : ZINC);
     else box(0, W, top - 0.06, top + 0.05, -0.02, 0.05, ZINC);
   }
   if (S.piers && H > 8) {
@@ -127,7 +169,7 @@ export function dress(T, S, g, emitBrick, shops = []) {
     const d = S.piers,
       hw = Math.min(0.42, bw * 0.17);
     for (let i = 0; i <= count; i++) {
-      const u = Math.max(hw, Math.min(W - hw, i * bw)),
+      const u = Math.max(hw, Math.min(W - hw, off + i * bw)),
         big = i % 4 == 0 ? 1.5 : 1,
         [a, b, e, y] = [u - hw * big, u + hw * big, d * big, top + 0.5 * big];
       emitBrick([P(a, base - 0.3, e), P(b, base - 0.3, e), P(b, y, e), P(a, y, e)]);
@@ -148,10 +190,21 @@ export function dress(T, S, g, emitBrick, shops = []) {
   if (S.style < 2) {
     const u = r(3) < 0.5 ? 0.09 : W - 0.17;
     box(u, u + 0.08, base + 0.05, top - 0.12, 0.03, 0.11, ZINC);
-    if (r(4) < 0.7) box(0, W, base - 0.1, base + 0.34 + r(5) * 0.2, 0.0, 0.035, [0.2, 0.19, 0.18]); // plinth
+    if (r(4) < 0.7) {
+      // a dark plinth between the doors and shop fronts
+      const h = base + 0.34 + r(5) * 0.2;
+      let from = 0;
+      for (const o of [...holes.filter(o => !o.f && o.what != 'window'), { u: W, hx: 0 }]) {
+        const to = o.u - o.hx - (o.hx ? 0.03 : 0);
+        if (to > from + 0.03) box(from, to, base - 0.1, h, 0.0, 0.035, [0.2, 0.19, 0.18]);
+        from = o.u + o.hx + 0.03;
+      }
+    }
   }
-  const doorU = (door + 0.5) * bw,
-    use = S.use ?? 0;
+  // a string course between the ground floor and the rest
+  if (old && !(use > 0 && use < 3) && L.floors > 1 && r(25) < 0.4)
+    mould(0, W, base + L.gfh - 0.04, BAND, S.plaster ? S.wall.map(v => Math.min(0.85, v * 1.06)) : STONE);
+  const doorU = off + (L.door + 0.5) * bw;
   if (!use || use == 3) {
     // a stone step, and over the door of a town house a small hood
     if (S.style < 2) box(doorU - 0.62, doorU + 0.62, base - 0.2, base + 0.1, 0, 0.32, STONE);
@@ -159,29 +212,27 @@ export function dress(T, S, g, emitBrick, shops = []) {
   }
   // shutters on some old houses
   if (old && r(7) < 0.16 && bw > 1.5 && !use) {
-    const c = AWNINGS[r(8) < 0.6 ? 1 : 0],
-      hw = Math.min(0.5, bw * 0.36),
-      hh = Math.min(fh * 0.31, 0.95);
-    for (let i = 0; i < count; i++)
-      if (i != door)
+    const c = AWNINGS[r(8) < 0.6 ? 1 : 0];
+    for (const o of holes)
+      if (o.what == 'window' && o.f == 0)
         for (const q of [-1, 1]) {
-          const u = (i + 0.5) * bw + q * (hw + 0.02),
-            w = q * Math.min(0.42, bw / 2 - hw - 0.04);
+          const u = o.u + q * (o.hx + 0.02),
+            w = q * Math.min(o.hx * 0.95, bw / 2 - o.hx - 0.04);
           if (Math.abs(w) > 0.18)
-            box(Math.min(u, u + w), Math.max(u, u + w), base + fh * 0.54 - hh, base + fh * 0.54 + hh, 0.01, 0.06, c);
+            box(Math.min(u, u + w), Math.max(u, u + w), base + o.y - o.hy, base + o.y + o.hy, 0.01, 0.06, c);
         }
   }
   // balconies on flats
   if (S.style == 2 && H > 9 && r(9) < 0.45)
-    for (let f = 1; f * fh < H - 2; f++)
+    for (let f = 1; f < L.floors; f++)
       for (let i = r(10) < 0.5 ? 0 : 1; i < count; i += 2) {
-        const u = (i + 0.5) * bw,
-          y = base + f * fh + 0.02;
+        const u = off + (i + 0.5) * bw,
+          y = base + L.gfh + (f - 1) * L.fh + 0.02;
         box(u - 1.15, u + 1.15, y - 0.14, y, 0, 1.15, [0.5, 0.49, 0.46]);
         box(u - 1.15, u + 1.15, y + 0.08, y + 1.0, 1.1, 1.14, [0.2, 0.23, 0.25]);
         for (const q of [-1.15, 1.11]) box(u + q, u + q + 0.04, y + 0.08, y + 1.0, 0, 1.12, [0.2, 0.23, 0.25]);
       }
-  const y = base + Math.min(fh * 0.86, 3.05);
+  const y = base + Math.min(L.gfh * 0.86, 3.05);
   for (const shop of shops) front(T, shop, { P, box, y, out });
   // the register says shop or cafe, but nobody knows its name: a plain board
   if (use && use < 3 && g.main && !shops.length)

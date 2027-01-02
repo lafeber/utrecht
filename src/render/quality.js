@@ -6,6 +6,7 @@ import { lawn } from '../props/litter.js';
 import { reach, rescatter } from '../props/scatter.js';
 import { near, restale } from '../props/trees.js';
 import { fine, setRadius } from '../world/tiles.js';
+import { joiner } from '../world/windows.js';
 import { renderer, size } from './engine.js';
 import { effects } from './post.js';
 import { sun } from './sun.js';
@@ -24,7 +25,9 @@ export const LEVELS = {
     people: 0.45,
     detail: 5,
     tiles: 1,
-    trim: 45,
+    trim: 35,
+    shade: 0,
+    windows: 0,
   },
   medium: {
     pixels: 1,
@@ -40,6 +43,8 @@ export const LEVELS = {
     detail: 9,
     tiles: 2,
     trim: 90,
+    shade: 12,
+    windows: 28,
   },
   high: {
     pixels: 1.75,
@@ -55,6 +60,8 @@ export const LEVELS = {
     detail: 14,
     tiles: 2,
     trim: 140,
+    shade: 22,
+    windows: 48,
   },
 };
 export const level = { now: null, chosen: 'auto', far: 300 };
@@ -77,6 +84,7 @@ export function setLevel(name) {
   figures.detail = q.detail;
   setRadius(q.tiles);
   Object.assign(fine, { far: q.trim, shadow: q.shade });
+  joiner.reach = q.windows;
   rescatter();
   restale();
   size();

@@ -56,8 +56,8 @@ function species(x, y) {
 }
 const ARCADE = 4.5; // metres a house may reach out over the pavement; what goes on further is a cellar below the street
 
-/** photos: see photo.mjs; uses: what buildings are for, by the number of the building; walls: see walls.mjs. */
-export function bake(dir, tx, ty, photos = null, uses = null, shops = null, walls = null) {
+/** photos: see photo.mjs; uses: what buildings are for, by the number of the building; walls, panes: see walls.mjs and panes.mjs. */
+export function bake(dir, tx, ty, photos = null, uses = null, shops = null, walls = null, panes = null) {
   const g = gather(dir, tx, ty);
   if (!g.own) return null;
   const t = terrain(g),
@@ -740,6 +740,8 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null, wall
     S.church = f.id.endsWith(DOMKERK);
     S.shops = here[k];
     S.pand = pand;
+    if (panes && !under)
+      S.panes = ([px, pz], n, W, H, street) => street && panes.of(pand, px + g.cx, g.cy - pz, W, H, S.year, S.seed);
     if (uses) S.use = useOf(S.shops) ?? uses.get(pand) ?? 0;
     if (photos) {
       const px = [[], []];
@@ -801,6 +803,11 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null, wall
           // a facade may stand a little outside what is left of the footprint: the BGT and 3DBAG differ by a metre or two
           const inHouse = c >= 0 && byHouse[c] < (roofed || m[2] < t.fields.street[c] + 1.3 ? 0.8 : 3);
           if (c >= 0 && !inHouse && t.wet[c] < 30) return;
+          // the underside of a wall that now runs on down to the street
+          if (!roofed && c >= 0 && byHouse[c] < 0.3 && m[2] < t.fields.street[c] + 2.3) {
+            const n = newell(ring[0]);
+            if (!n || Math.abs(n[1]) > 0.9) return;
+          }
           surface(ring, S, B);
           if (roofed) {
             const n = newell(ring[0]);
@@ -1162,7 +1169,9 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null, wall
     c: [B.col, 3, 'u8', 255],
     u: [B.uv, 2, 'i16', 128],
     a: [B.par, 4, 'f32', 1],
+    f: [Array.from({ length: B.pos.length / 3 }, (_, i) => B.ids?.[i] ?? 0), 1, 'u16', 1],
   });
+  arrays.fronts = F((B.fronts ?? []).map(v => Math.round(v * 1e4) / 1e4));
   return { near: pack({ v: 1, tx, ty, count, water: level, names: trim.names }, arrays), far: distant, faces };
 }
 
@@ -1203,7 +1212,7 @@ function cells(mark, fn) {
 const F = a => new Float32Array(a);
 /** Differences between neighbours compress far better than heights. */
 const delta = a => a.map((v, i) => (i ? v - a[i - 1] : v));
-const ARR = { i8: Int8Array, u8: Uint8Array, i16: Int16Array, f32: Float32Array };
+const ARR = { i8: Int8Array, u8: Uint8Array, i16: Int16Array, u16: Uint16Array, f32: Float32Array };
 
 /** Joins equal corners and rounds everything to small numbers. */
 function mesh(out, name, pos, extra) {
