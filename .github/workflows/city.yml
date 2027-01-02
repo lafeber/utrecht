@@ -6,7 +6,7 @@ on:
       job:
         description: What to make
         type: choice
-        options: [city, scans, sample, life, shops, lines, streetviews, walls, walls-cut]
+        options: [city, scans, sample, life, shops, lines, streetviews, walls, walls-cut, panes]
         default: city
   push:
     branches: [main]
@@ -252,3 +252,60 @@ jobs:
           cd walls && git init -q -b walls && git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Walls in street photos on Mapillary, CC BY-SA 4.0, makers in makers.json'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" walls
+
+  # Where the windows and doors are in those fronts. Needs the branches walls and walls-look.
+  panes:
+    if: inputs.job == 'panes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      matrix:
+        part:
+          [
+            '0/16',
+            '1/16',
+            '2/16',
+            '3/16',
+            '4/16',
+            '5/16',
+            '6/16',
+            '7/16',
+            '8/16',
+            '9/16',
+            '10/16',
+            '11/16',
+            '12/16',
+            '13/16',
+            '14/16',
+            '15/16',
+          ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q opencv-python-headless scipy transformers pillow torch torchvision --extra-index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          git clone -q --depth 1 -b walls "https://github.com/${{ github.repository }}" walls
+          git clone -q --depth 1 -b walls-look "https://github.com/${{ github.repository }}" look
+      - run: python -u scripts/walls/panes.py walls look "panes/part-${PART%/*}" "$PART"
+        env:
+          PART: ${{ matrix.part }}
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panes-${{ strategy.job-index }}
+          path: panes
+          retention-days: 3
+
+  panes-together:
+    needs: panes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: panes, pattern: panes-*, merge-multiple: true }
+      - run: |
+          cd panes && git init -q -b panes && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Windows and doors in street photos on Mapillary, CC BY-SA 4.0'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" panes

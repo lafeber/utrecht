@@ -17,14 +17,14 @@ from common import EYE, PANE, WALL, choose, fetch, project
 PX = 16
 
 
-def straight(front, place, img, what, info):
+def straight(front, place, img, what, info, px=PX, edge=0.0, top=14):
     """The wall from its left to its right for who stands in the street, and which of its pixels are wall."""
     h, w = img.shape[:2]
     _, x, y, nx, ny, W, H = front[:7]
-    W, H = min(W, 16), min(H, 14)
+    W, H = min(W, 16) + 2 * edge, min(H, top) + edge
     k = 2  # a little finer first, so that small things do not flicker
-    c, r = int(W * PX * k), int(H * PX * k)
-    s, up = (np.arange(c) + 0.5) / PX / k - W / 2, H - (np.arange(r) + 0.5) / PX / k
+    c, r = int(W * px * k), int(H * px * k)
+    s, up = (np.arange(c) + 0.5) / px / k - W / 2, H - (np.arange(r) + 0.5) / px / k
     S, U = np.meshgrid(s, up)
     e, n = x - place[0] - ny * S, y - place[1] + nx * S
     # the camera looked a little further to the right or left than it says
@@ -100,4 +100,5 @@ def main():
     json.dump({p: cameras[p]["by"] for p in sorted({s[1] for s in seen})}, open(f"{out}/makers.json", "w"))
 
 
-main()
+if __name__ == "__main__":
+    main()
