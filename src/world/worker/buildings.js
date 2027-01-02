@@ -1,4 +1,5 @@
 import earcut from 'earcut';
+import { KEYS, layout, look, openings } from '../layout.js';
 const BRICK = {
   old: [
     [0.44, 0.22, 0.16],
@@ -106,7 +107,7 @@ export function surface(rings, S, B) {
 }
 
 /** Writes the triangles of one face. For walls v is the height above `base`, for roofs the distance up the slope. */
-function emit({ P, co, ix, n, u0 }, W, H, col, st, S, B, base = null) {
+function emit({ P, co, ix, n, u0 }, W, H, col, st, S, B, base = null, id = 0) {
   const cross = (a, b, c) =>
     (co[2 * b] - co[2 * a]) * (co[2 * c + 1] - co[2 * a + 1]) -
     (co[2 * b + 1] - co[2 * a + 1]) * (co[2 * c] - co[2 * a]);
@@ -114,6 +115,8 @@ function emit({ P, co, ix, n, u0 }, W, H, col, st, S, B, base = null) {
     let [a, b, c] = [ix[i], ix[i + 1], ix[i + 2]];
     if (cross(a, b, c) < 0) [b, c] = [c, b];
     for (const k of [a, b, c]) {
+      // which front it belongs to, from 1
+      if (id) (B.ids ??= [])[B.pos.length / 3] = id;
       B.pos.push(...P[k]);
       B.nor.push(...n);
       B.col.push(...col);
@@ -131,14 +134,6 @@ export function brick(ring, S, B) {
     co = ring.flatMap(p => [(p[0] * n[2] - p[2] * n[0]) / l, p[1]]),
     ix = earcut(co);
   if (ix.length) emit({ P: ring, co, ix, n, u0: 0 }, 1, 0, S.wall, S.style, S, B, 0);
-}
-
-/** How the windows of a facade are laid out. The shader in render/materials/building.js counts the same way. */
-export function bays(W, H, { style, seed }) {
-  const count = Math.max(1, Math.floor(W / (style == 0 ? 1.55 : style == 1 ? 2.1 : 2.7))),
-    floors = Math.max(1, Math.floor(H / (style == 0 ? 3.25 : 2.95) + 0.25)),
-    q = seed * 17.3;
-  return { count, bw: W / count, floors, fh: H / floors, door: Math.floor((q - Math.floor(q)) * count) };
 }
 
 /** 3DBAG often cuts one facade into strips. Groups those that lie in one plane, touch and are about as high. */
@@ -198,17 +193,60 @@ export function finishWalls(S, B, ground, gate = () => null) {
       street = H > 0 && y0 < foot + 0.6 && out.walk,
       // what is behind it: 0 a house, 1 a shop, 2 a cafe, 3 an office. Where nobody told, some old houses are a shop
       use = street ? (S.use ?? ((S.seed * 31.7) % 1 > 0.6 && S.style < 2 ? 1 : 0)) : 0;
-    S.groups?.push({ W, H, base, n, at: u => at(u), u0, eave, y1: Math.max(...walls.map(w => w.y1)), walls, street });
-    const group = S.groups?.at(-1);
-    for (const w of walls) {
-      const par = [W, H, S.wall, S.style + (street ? 16 : 0) + use * 32 + (S.plaster ? 128 : 0), S, B, base ?? 0];
-      const open = y0 < foot + 0.6 ? passages(w, at, n, gate) : [];
+    const st = S.style + (street ? 16 : 0) + use * 32 + (S.plaster ? 128 : 0),
+      L = H > 0 && S.style < 3 ? layout(W, H, S, S.panes?.(at(u0 + W / 2), n, W, H, street) ?? null) : null;
+    S.groups?.push({
+      W,
+      H,
+      base,
+      n,
+      at: u => at(u),
+      u0,
+      eave,
+      y1: Math.max(...walls.map(w => w.y1)),
+      walls,
+      street,
+      L,
+    });
+    const group = S.groups?.at(-1),
+      opens = walls.map(w => (y0 < foot + 0.6 ? passages(w, at, n, gate) : []));
+    let id = 0;
+    if (L) {
+      // real windows only where the wall is there all around them
+      const rings = walls.map(w => w.ring.map(([u, y]) => [u - u0, y - base])),
+        whole = ([u, y]) => rings.some(r => within(u, y, r)),
+        real =
+          !opens.some(o => o.length) &&
+          openings(L, street, use).every(({ u, y, hx, hy }) =>
+            [
+              [-1, -1],
+              [1, -1],
+              [-1, 1],
+              [1, 1],
+            ].every(([a, b]) => whole([u + a * hx, Math.max(0.02, y + b * hy)])),
+          ),
+        [x0, z0] = at(u0),
+        all = { x: x0, z: z0, base, nx: n[0], nz: n[2], seed: S.seed, st, look: look(L, real), ...L, r: S.wall[0], g: S.wall[1], b: S.wall[2] }; // prettier-ignore
+      B.fronts ??= [];
+      for (const k of KEYS) B.fronts.push(all[k]);
+      id = B.fronts.length / KEYS.length;
+    }
+    for (const [k, w] of walls.entries()) {
+      const par = [W, H, S.wall, st, S, B, base ?? 0, id];
+      const open = opens[k];
       if (open.length && group) group.open = true;
       if (!open.length) emit({ ...w, u0 }, ...par);
       else for (const piece of cut(w, open)) emit({ ...piece, u0 }, ...par);
       if (street) S.fronts.push([w.P, w.u0, w.u1, n]);
     }
   }
+}
+
+function within(x, y, r) {
+  let c = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+    if (r[i][1] > y != r[j][1] > y && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
+  return c;
 }
 
 /** Where a passage comes out through a wall: [from, to, height] along u. */

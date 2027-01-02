@@ -5,7 +5,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import sharp from 'sharp';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
@@ -20,7 +20,11 @@ const get = async url => {
 };
 await mkdir(out, { recursive: true });
 
-const means = {};
+// what is there already stays; to fetch something again, throw its files away first
+const { means, skies } = JSON.parse(await readFile(new URL('../src/assets/scans/scans.json', import.meta.url), 'utf8')),
+  has = f => existsSync(new URL(`../src/assets/scans/${f}`, import.meta.url)),
+  makers = {};
+
 /** Colour, slope, roughness and height of a scan, as picture files. */
 async function maps(id, from) {
   if (from == 'ambientCG') {
@@ -33,10 +37,25 @@ async function maps(id, from) {
     );
   }
   const f = JSON.parse(await get(`https://api.polyhaven.com/files/${id}`)),
-    pick = k => get((f[k]['1k'].jpg ?? f[k]['1k'].png).url);
-  return Promise.all([pick('Diffuse'), pick('nor_gl'), pick('Rough'), pick('Displacement')]);
+    // not every scan names its maps the same way
+    pick = re => {
+      const k = Object.keys(f).find(k => re.test(k) && f[k]['1k']);
+      if (!k) throw new Error(`${id} has no ${re}: ${Object.keys(f)}`);
+      return get((f[k]['1k'].jpg ?? f[k]['1k'].png).url);
+    };
+  return Promise.all([
+    pick(/^(diff|col|albedo)/i),
+    pick(/^nor_gl/i),
+    pick(/^rough/i),
+    pick(/^disp/i).catch(() => null),
+  ]);
 }
-for (const { id, from, relief } of list.textures) {
+async function scan({ id, from, relief }) {
+  if (from != 'ambientCG') {
+    const { authors } = JSON.parse(await get(`https://api.polyhaven.com/info/${id}`));
+    makers[id] = Object.keys(authors).join(', ');
+  }
+  if (means[id] && has(`${id}_a.avif`) && (!relief || has(`${id}_h.avif`))) return;
   const [a, n, r, d] = await maps(id, from);
   const S = 1024,
     raw = (b, c) =>
@@ -74,8 +93,16 @@ for (const { id, from, relief } of list.textures) {
   console.log(id, means[id].join(' '));
 }
 
-const skies = {};
+const todo = [...list.textures];
+await Promise.all(
+  Array.from({ length: 5 }, async () => {
+    while (todo.length) await scan(todo.shift());
+  }),
+);
+for (const k in means) if (!list.textures.some(t => t.id == k)) delete means[k];
+
 for (const { id } of list.skies) {
+  if (skies[id] && has(`${id}.webp`)) continue;
   const f = JSON.parse(await get(`https://api.polyhaven.com/files/${id}`)),
     b = await get(f.hdri['2k'].hdr.url),
     {
@@ -111,3 +138,4 @@ for (const { id } of list.skies) {
   console.log(id, JSON.stringify(skies[id]));
 }
 await writeFile(join(out, 'scans.json'), JSON.stringify({ means, skies }));
+console.log('makers', JSON.stringify(makers));

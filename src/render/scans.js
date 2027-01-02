@@ -31,6 +31,8 @@ layers.forEach(({ id }, i) => {
 export const S = {
   scanA: { value: plainA },
   scanN: { value: plainN },
+  // how deep its joints are, in metres
+  scanD: { value: layers.map(l => l.relief ?? 0) },
   // colour a scan has on average, and how many times it fits in a metre
   scanM: { value: layers.map(({ id, size }) => new THREE.Vector4(...data.means[id], 1 / size)) },
 };
@@ -57,6 +59,19 @@ export async function loadScans() {
       }),
     ),
   );
+  // heights go where the colours leave room: in the alpha of the first array
+  await Promise.all(
+    layers.map(async ({ id, relief }, i) => {
+      if (!relief) return;
+      const bitmap = await createImageBitmap(await (await fetch(scanUrl(`${id}_h.avif`))).blob());
+      c.drawImage(bitmap, 0, 0, size, size);
+      bitmap.close();
+      const h = c.getImageData(0, 0, size, size).data,
+        to = a.image.data,
+        o = i * size * size * 4;
+      for (let k = 0; k < h.length; k += 4) to[o + k + 3] = h[k];
+    }),
+  );
   for (const [t, k] of [
     [a, 'scanA'],
     [n, 'scanN'],
@@ -69,10 +84,18 @@ export async function loadScans() {
 /* For the shaders. scan() reads layer `k` at `q` metres (right, up). It leaves the slope and the direction of `q` in gS
    and gQ, so the light can follow, the roughness in gR, and returns the colour with 1 as its average: multiply it
    with the colour a surface should have. */
-export const SCAN = `precision highp sampler2DArray;uniform sampler2DArray scanA,scanN;uniform vec4 scanM[${layers.length}];vec2 gS,gQ;
+export const SCAN = `precision highp sampler2DArray;uniform sampler2DArray scanA,scanN;uniform vec4 scanM[${layers.length}];uniform float scanD[${layers.length}];vec2 gS,gQ;
   vec3 scan(int k,vec2 q,float size){
     vec4 m=scanM[k];vec2 uv=vec2(q.x,-q.y)*m.w/size;vec3 t=vec3(uv,float(k)),n=texture(scanN,t).xyz;
     gS=n.xy*2.-1.;gQ=q;gR=n.z;return texture(scanA,t).rgb/m.rgb;}
+  float heightAt(int k,vec2 q){return texture(scanA,vec3(vec2(q.x,-q.y)*scanM[k].w,float(k))).a;}
+  // Bricks that stand out: follows the eye into the joints. t: how far it moves along the wall per metre of depth.
+  vec2 relief(int k,vec2 q,vec2 t,float px){
+    float D=scanD[k]*(1.-smoothstep(.0025,.006,px));if(D<1e-4)return q;t=clamp(t,-3.,3.);
+    vec2 gx=dFdx(q)*scanM[k].w,gy=dFdy(q)*scanM[k].w;float d=0.,last=0.,h0=0.;gx.y=-gx.y;gy.y=-gy.y;
+    for(int i=0;i<14;i++){vec2 p=q+t*d;float h=(1.-textureGrad(scanA,vec3(vec2(p.x,-p.y)*scanM[k].w,float(k)),gx,gy).a)*D;
+      if(d>=h){float a=d-h,b=h0-last;d=mix(d,last,clamp(a/max(a+b,1e-5),0.,1.));break;}last=d;h0=h;d+=D/13.;}
+    return q+t*d;}
   // for loose surfaces such as grass: a second reading, turned and shifted, breaks the repetition
   vec3 scanLoose(int k,vec2 q,float size){
     vec3 a=scan(k,q,size);vec2 s=gS;float r=gR,w=smoothstep(.42,.58,fbm(q*.37));

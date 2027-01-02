@@ -5,6 +5,7 @@ import { tr } from '../ui/lang.js';
 import { focus, game, origin, toRD } from '../state.js';
 import { scene } from '../render/engine.js';
 import { sun } from '../render/sun.js';
+import { buildingDepth } from '../render/materials/building.js';
 import { mats, signBoards } from '../render/materials/index.js';
 import { waters } from '../render/mirror.js';
 import { reap, rescatter, sow } from '../props/scatter.js';
@@ -13,6 +14,8 @@ import { fell, plant, restale } from '../props/trees.js';
 import { miniTile } from '../ui/map.js';
 import { toast } from '../ui/toast.js';
 export const tiles = new Map();
+/** Counts how often tiles came, went or shifted. */
+export const moved = { n: 0 };
 const bases = ['https://api.3dbag.nl', ...(location.protocol.startsWith('http') ? [location.origin + '/3dbag'] : [])];
 export const city = new URL(`${import.meta.env.BASE_URL}city/`, location.href).href;
 const workers = Array.from({ length: touch ? 4 : 6 }, () => {
@@ -34,7 +37,7 @@ function fail(t) {
   $('err').hidden = false;
 }
 /** Things on points; the array holds x, z, a number of its own and the height, four by four. */
-const NAMES = { p: 'position', n: 'normal', k: 'kind', c: 'color', u: 'aU', a: 'aP', t: 'uv' };
+const NAMES = { p: 'position', n: 'normal', k: 'kind', c: 'color', u: 'aU', a: 'aP', q: 'aPq', r: 'aPr', t: 'uv' };
 function surface(d, material, sizes, cast, { up = false } = {}) {
   if (!d.p.length) return null;
   const g = new THREE.BufferGeometry();
@@ -93,7 +96,9 @@ function got(w, d) {
     add(bed);
   }
   add(surface(d.walls, mats.wall, { p: 3, n: 3, u: 2, a: 3 }, true));
-  add(surface(d.build, mats.build, { p: 3, n: 3, c: 3, u: 2, a: 4 }, true));
+  add(surface(d.build, mats.build, { p: 3, n: 3, c: 3, u: 2, a: 4, q: 4, r: 4 }, true));
+  const walls = g.children.at(-1);
+  if (walls?.material == mats.build) walls.customDepthMaterial = buildingDepth;
   const solid = [...g.children].filter(m => m.castShadow),
     trim = d.trim && surface(d.trim, mats.trim, { p: 3, n: 3, c: 3 }, true),
     signs = d.names?.length && d.signs && surface(d.signs, mats.trim, { p: 3, n: 3, t: 2 }, false);
@@ -118,6 +123,8 @@ function got(w, d) {
     up: d.up,
     upH: d.upH,
     ladders: d.ladders,
+    fronts: d.fronts,
+    opened: null,
     map: miniTile(d.low, d.up),
     n: d.count,
   });
@@ -179,6 +186,7 @@ export function place(t) {
   t.group?.position.set((t.tx + 0.5) * T - origin.x, 0, origin.y - (t.ty + 0.5) * T);
   restale();
   rescatter();
+  moved.n++;
 }
 function dispose(group) {
   scene.remove(group);
@@ -197,6 +205,7 @@ function drop(t) {
   if (t.group) dispose(t.group);
   fell(t);
   reap(t);
+  moved.n++;
   tiles.delete(key(t.tx, t.ty));
 }
 /** Whether everything that should be there now is there. */

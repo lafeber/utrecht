@@ -1162,7 +1162,9 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null, wall
     c: [B.col, 3, 'u8', 255],
     u: [B.uv, 2, 'i16', 128],
     a: [B.par, 4, 'f32', 1],
+    f: [Array.from({ length: B.pos.length / 3 }, (_, i) => B.ids?.[i] ?? 0), 1, 'u16', 1],
   });
+  arrays.fronts = F((B.fronts ?? []).map(v => Math.round(v * 1e4) / 1e4));
   return { near: pack({ v: 1, tx, ty, count, water: level, names: trim.names }, arrays), far: distant, faces };
 }
 
@@ -1203,7 +1205,7 @@ function cells(mark, fn) {
 const F = a => new Float32Array(a);
 /** Differences between neighbours compress far better than heights. */
 const delta = a => a.map((v, i) => (i ? v - a[i - 1] : v));
-const ARR = { i8: Int8Array, u8: Uint8Array, i16: Int16Array, f32: Float32Array };
+const ARR = { i8: Int8Array, u8: Uint8Array, i16: Int16Array, u16: Uint16Array, f32: Float32Array };
 
 /** Joins equal corners and rounds everything to small numbers. */
 function mesh(out, name, pos, extra) {

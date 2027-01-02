@@ -324,6 +324,8 @@ export async function build({ tx, ty }) {
     bc: F(B.col),
     bu: F(B.uv),
     ba: F(B.par),
+    bf: Uint16Array.from({ length: B.pos.length / 3 }, (_, i) => B.ids?.[i] ?? 0),
+    fronts: F(B.fronts ?? []),
     trees: F(trees),
     lamps: F(lamps),
     posts: F(posts),

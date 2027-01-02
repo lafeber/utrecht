@@ -12,7 +12,7 @@ let db;
 const open = () =>
   (db ??= (async () => {
     if (import.meta.env.DEV) return null;
-    const q = indexedDB.open('utrecht-tiles', 1);
+    const q = indexedDB.open('utrecht-tiles-2', 1);
     q.onupgradeneeded = () => q.result.createObjectStore('tiles');
     const d = await done(q),
       s = d.transaction('tiles', 'readwrite').objectStore('tiles'),

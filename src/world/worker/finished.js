@@ -1,5 +1,6 @@
 // Finished tiles, made by scripts/bake.mjs and served from /city. Outside the area they cover, tiles are built live.
 import { fetchPacked, unpack, VERSION } from '../format.js';
+import { spread } from '../layout.js';
 
 let index;
 /** Loads a finished tile, or resolves to null if there is none. */
@@ -24,7 +25,16 @@ export async function finished(root, tx, ty) {
     ground: { p: metres(a.gp, 256), n: a.gn, k: Float32Array.from(a.gk), i: a.gi },
     water: { p: metres(a.wp, 256), i: a.wi },
     walls: { p: metres(a.qp, 256), n: a.qn, u: metres(a.qu, 128), a: a.qa, i: a.qi },
-    build: { p: metres(a.bp, 256), n: a.bn, c: a.bc, u: metres(a.bu, 128), a: a.ba, i: a.bi },
+    build: {
+      p: metres(a.bp, 256),
+      n: a.bn,
+      c: a.bc,
+      u: metres(a.bu, 128),
+      a: a.ba,
+      i: a.bi,
+      ...spread(a.bf, a.fronts, a.bp.length / 3),
+    },
+    fronts: a.fronts,
     trim: a.tp && { p: metres(a.tp, 256), n: a.tn, c: a.tc, i: a.ti },
     signs: a.sp && { p: metres(a.sp, 256), n: a.sn, t: a.su, i: a.si },
     names,
@@ -76,7 +86,8 @@ export function adapt(r) {
     ground: { p: r.gp, n: up(r.gp.length), k: r.gk },
     water: { p: r.wp },
     walls: { p: r.qp, n: r.qn, u, a },
-    build: { p: r.bp, n: r.bn, c: r.bc, u: r.bu, a: r.ba },
+    build: { p: r.bp, n: r.bn, c: r.bc, u: r.bu, a: r.ba, ...spread(r.bf, r.fronts, r.bp.length / 3) },
+    fronts: r.fronts,
     low: r.ras,
     trees: flat(r.trees, s => 7 + s * 7),
     lamps: flat(r.lamps),

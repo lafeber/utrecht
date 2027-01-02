@@ -1,7 +1,7 @@
 // Everything that sticks out of a building: cornices, gables, pipes, awnings, chimneys, dormers. Not in any register: made up,
 // after the age, size and use of each building. Two meshes come out: coloured trim, and boards with names.
 import { hash, strHash } from '../../src/world/worker/random.js';
-import { bays } from '../../src/world/worker/buildings.js';
+import { openings } from '../../src/world/layout.js';
 
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
   cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
@@ -108,9 +108,12 @@ export function dress(T, S, g, emitBrick, shops = []) {
       T.box(o, add(P(u1, v0, d0), o, -1), [0, v1 - v0, 0], add(P(u0, v0, d1), o, -1), c);
     },
     out = { terrace: [] };
-  if (H <= 0 || W < 2.6 || S.style > 2) return out;
+  if (H <= 0 || W < 2.6 || S.style > 2 || !g.L) return out;
   const top = base + H,
-    { bw, fh, door, count } = bays(W, H, S);
+    L = g.L,
+    { bw, off, count } = L,
+    use = S.use ?? 0,
+    holes = openings(L, street, use);
   // where wall and roof meet: a cornice on houses with a straight front, else a gutter
   if (flat) {
     const grand = old && r(1) < 0.72;
@@ -127,7 +130,7 @@ export function dress(T, S, g, emitBrick, shops = []) {
     const d = S.piers,
       hw = Math.min(0.42, bw * 0.17);
     for (let i = 0; i <= count; i++) {
-      const u = Math.max(hw, Math.min(W - hw, i * bw)),
+      const u = Math.max(hw, Math.min(W - hw, off + i * bw)),
         big = i % 4 == 0 ? 1.5 : 1,
         [a, b, e, y] = [u - hw * big, u + hw * big, d * big, top + 0.5 * big];
       emitBrick([P(a, base - 0.3, e), P(b, base - 0.3, e), P(b, y, e), P(a, y, e)]);
@@ -150,8 +153,7 @@ export function dress(T, S, g, emitBrick, shops = []) {
     box(u, u + 0.08, base + 0.05, top - 0.12, 0.03, 0.11, ZINC);
     if (r(4) < 0.7) box(0, W, base - 0.1, base + 0.34 + r(5) * 0.2, 0.0, 0.035, [0.2, 0.19, 0.18]); // plinth
   }
-  const doorU = (door + 0.5) * bw,
-    use = S.use ?? 0;
+  const doorU = off + (L.door + 0.5) * bw;
   if (!use || use == 3) {
     // a stone step, and over the door of a town house a small hood
     if (S.style < 2) box(doorU - 0.62, doorU + 0.62, base - 0.2, base + 0.1, 0, 0.32, STONE);
@@ -159,29 +161,27 @@ export function dress(T, S, g, emitBrick, shops = []) {
   }
   // shutters on some old houses
   if (old && r(7) < 0.16 && bw > 1.5 && !use) {
-    const c = AWNINGS[r(8) < 0.6 ? 1 : 0],
-      hw = Math.min(0.5, bw * 0.36),
-      hh = Math.min(fh * 0.31, 0.95);
-    for (let i = 0; i < count; i++)
-      if (i != door)
+    const c = AWNINGS[r(8) < 0.6 ? 1 : 0];
+    for (const o of holes)
+      if (o.what == 'window' && o.f == 0)
         for (const q of [-1, 1]) {
-          const u = (i + 0.5) * bw + q * (hw + 0.02),
-            w = q * Math.min(0.42, bw / 2 - hw - 0.04);
+          const u = o.u + q * (o.hx + 0.02),
+            w = q * Math.min(o.hx * 0.95, bw / 2 - o.hx - 0.04);
           if (Math.abs(w) > 0.18)
-            box(Math.min(u, u + w), Math.max(u, u + w), base + fh * 0.54 - hh, base + fh * 0.54 + hh, 0.01, 0.06, c);
+            box(Math.min(u, u + w), Math.max(u, u + w), base + o.y - o.hy, base + o.y + o.hy, 0.01, 0.06, c);
         }
   }
   // balconies on flats
   if (S.style == 2 && H > 9 && r(9) < 0.45)
-    for (let f = 1; f * fh < H - 2; f++)
+    for (let f = 1; f < L.floors; f++)
       for (let i = r(10) < 0.5 ? 0 : 1; i < count; i += 2) {
-        const u = (i + 0.5) * bw,
-          y = base + f * fh + 0.02;
+        const u = off + (i + 0.5) * bw,
+          y = base + L.gfh + (f - 1) * L.fh + 0.02;
         box(u - 1.15, u + 1.15, y - 0.14, y, 0, 1.15, [0.5, 0.49, 0.46]);
         box(u - 1.15, u + 1.15, y + 0.08, y + 1.0, 1.1, 1.14, [0.2, 0.23, 0.25]);
         for (const q of [-1.15, 1.11]) box(u + q, u + q + 0.04, y + 0.08, y + 1.0, 0, 1.12, [0.2, 0.23, 0.25]);
       }
-  const y = base + Math.min(fh * 0.86, 3.05);
+  const y = base + Math.min(L.gfh * 0.86, 3.05);
   for (const shop of shops) front(T, shop, { P, box, y, out });
   // the register says shop or cafe, but nobody knows its name: a plain board
   if (use && use < 3 && g.main && !shops.length)

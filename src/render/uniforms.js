@@ -16,6 +16,7 @@ export const U = {
   ice: { value: 0 }, // 1: one can stand on the canals
   // the lamps nearest to the player: place and strength
   lamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1e3, 0, 0)) },
+  near: { value: new THREE.Vector4(0, -1e4, 0, 0) }, // real windows stand within w metres of this spot
   season: { value: 0 }, // 0 summer, 1 autumn, 2 winter, 3 spring
   sunD: { value: new THREE.Vector3(0, 1, 0) },
   // water: level near the player, its colour, whether the eye is below it, and how wet the lens is
