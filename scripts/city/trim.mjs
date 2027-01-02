@@ -26,13 +26,10 @@ const WHITE = [0.78, 0.76, 0.7],
 const CORNICE = [
     [0.03, -0.52],
     [0.07, -0.52],
-    [0.07, -0.46],
-    [0.04, -0.43],
+    [0.05, -0.44],
     [0.04, -0.2],
     [0.1, -0.16],
-    [0.13, -0.11],
     [0.27, -0.1],
-    [0.27, -0.05],
     [0.33, 0],
     [0.33, 0.03],
     [0, 0.06],
@@ -144,8 +141,11 @@ export function dress(T, S, g, emitBrick, shops = []) {
         const [[a, p], [b, q]] = [line[i], line[i + 1]];
         T.face([P(u0, y + p, a), P(u1, y + p, a), P(u1, y + q, b), P(u0, y + q, b)], c);
       }
-      T.face([...line.map(([d, v]) => P(u1, y + v, d)), P(u1, y + line[0][1], 0)].reverse(), c);
-      T.face([...line.map(([d, v]) => P(u0, y + v, d)), P(u0, y + line[0][1], 0)], c);
+      // the ends mostly stand against the neighbours: three corners will do
+      const far = line.reduce((m, q) => (q[0] >= m[0] ? q : m)),
+        end = [[0, line[0][1]], far, [0, line.at(-1)[1]]]; // prettier-ignore
+      T.face(end.map(([d, v]) => P(u0, y + v, d)), c); // prettier-ignore
+      T.face(end.map(([d, v]) => P(u1, y + v, d)).reverse(), c); // prettier-ignore
     },
     out = { terrace: [] };
   if (H <= 0 || W < 2.6 || S.style > 2 || !g.L) return out;

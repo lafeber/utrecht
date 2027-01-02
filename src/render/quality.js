@@ -25,7 +25,7 @@ export const LEVELS = {
     people: 0.45,
     detail: 5,
     tiles: 1,
-    trim: 45,
+    trim: 35,
     shade: 0,
     windows: 0,
   },
