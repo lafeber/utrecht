@@ -20,7 +20,7 @@ export function layout(W, H, { style, seed, year = 1900 }, seen = null) {
   const room = W - 2 * L.off;
   L.count = clamp(seen?.count ?? Math.floor(room / [1.55, 2.1, 2.7][style]), 1, 60);
   L.bw = seen?.bw ?? room / L.count;
-  L.floors = clamp(seen?.floors ?? Math.floor(H / [3.25, 2.95, 2.95][style] + 0.25), 1, 15);
+  L.floors = clamp(seen?.floors ?? Math.floor(H / [3.25, 2.95, 2.95][style] + 0.25), 1, 31);
   // the ground floor of an old house is its tallest
   L.gfh = L.floors < 2 ? H : clamp(seen?.gfh ?? (H / L.floors) * [1.13, 1.04, 1][style], 2.3, H - 2 * (L.floors - 1));
   L.fh = L.floors < 2 ? H : (H - L.gfh) / (L.floors - 1);
@@ -116,7 +116,7 @@ export function spread(ids, fronts, corners) {
   for (let i = 0; i < corners; i++) {
     if (!ids[i]) continue;
     const o = front(fronts, ids[i] - 1);
-    q.set([o.count + 64 * o.floors + 1024 * (o.door + 1), o.off, o.bw, o.gfh], i * 4);
+    q.set([o.count + 64 * o.floors + 2048 * (o.door + 1), o.off, o.bw, o.gfh], i * 4);
     r.set([o.hx, o.hy, o.cy, o.look], i * 4);
   }
   return { q, r };

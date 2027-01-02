@@ -10,7 +10,7 @@ const S = { style: 0, seed: 0.37, year: 1890 };
 test('windows stay inside their front and never touch', () => {
   for (const style of [0, 1, 2])
     for (const W of [2.7, 5.2, 9, 31])
-      for (const H of [2.6, 4.4, 7, 11.5, 28]) {
+      for (const H of [2.6, 4.4, 7, 11.5, 28, 95]) {
         const L = layout(W, H, { ...S, style }),
           all = openings(L, true, 0);
         assert.equal(all.length, L.count * L.floors);
@@ -38,7 +38,7 @@ test('a front comes back from the numbers in a tile, and every corner gets those
   assert.ok(Math.abs(o.fh - L.fh) < 1e-5);
   const { q, r } = spread([0, 1], f, 2);
   assert.deepEqual([...q.slice(0, 4)], [0, 0, 0, 0]);
-  assert.equal(q[4], L.count + 64 * L.floors + 1024 * (L.door + 1));
+  assert.equal(q[4], L.count + 64 * L.floors + 2048 * (L.door + 1));
   assert.equal(r[7], look(L, true));
 });
 

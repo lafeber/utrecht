@@ -4,7 +4,7 @@
 export const LAYOUT = `
 struct Pane{vec2 cell,c,hs,ce;float fh,bw,shop,door,g,ok;};
 Pane pane(vec2 q,float W,float H,float fw,vec4 a,vec4 b){
-  Pane p;float dr=mod(floor(fw/16.),2.),use=mod(floor(fw/32.),4.),n=max(1.,mod(a.x,64.)),fl=max(1.,mod(floor(a.x/64.),16.)),dc=floor(a.x/1024.)-1.;
+  Pane p;float dr=mod(floor(fw/16.),2.),use=mod(floor(fw/32.),4.),n=max(1.,mod(a.x,64.)),fl=max(1.,mod(floor(a.x/64.),32.)),dc=floor(a.x/2048.)-1.;
   p.bw=max(a.z,.1);p.cell.x=clamp(floor((q.x-a.y)/p.bw),0.,n-1.);float up=fl>1.5&&q.y>a.w?1.:0.,f2=(H-a.w)/max(1.,fl-1.);
   p.cell.y=up>.5?min(1.+floor((q.y-a.w)/f2),fl-1.):0.;p.fh=up>.5?f2:a.w;
   p.c=vec2(q.x-a.y-(p.cell.x+.5)*p.bw,q.y-(up>.5?a.w+(p.cell.y-1.)*f2:0.));p.g=1.-up;
