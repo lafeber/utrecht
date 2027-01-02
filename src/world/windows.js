@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { models, pick } from '../props/joinery.js';
 import { scene } from '../render/engine.js';
-import { joinery, joineryDepth } from '../render/materials/window.js';
+import { joinery } from '../render/materials/window.js';
 import { U } from '../render/uniforms.js';
 import { front, KEYS, openings } from './layout.js';
 import { moved, tiles } from './tiles.js';
@@ -24,8 +24,8 @@ function make() {
     }
     const m = new THREE.InstancedMesh(geo, joinery, n);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-    m.customDepthMaterial = joineryDepth;
-    m.castShadow = m.receiveShadow = true;
+    // the holes in the wall already give them their shade
+    m.receiveShadow = true;
     m.frustumCulled = false;
     m.count = 0;
     scene.add(m);
@@ -68,7 +68,10 @@ export function glaze(eye) {
         z0 = gz + f.z - eye.z,
         ux = f.nz,
         uz = -f.nx,
-        along = Math.max(0, Math.min(f.W, -(x0 * ux + z0 * uz)));
+        away = -(x0 * f.nx + z0 * f.nz);
+      // nobody sees a front from behind; the margin is for the steps until the next time
+      if (away < -3) continue;
+      const along = Math.max(0, Math.min(f.W, -(x0 * ux + z0 * uz)));
       if (Math.hypot(x0 + ux * along, z0 + uz * along) > r + 0.1) continue;
       for (const o of f.holes) {
         const x = x0 + ux * o.u,

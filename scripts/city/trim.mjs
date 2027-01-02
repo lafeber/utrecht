@@ -22,6 +22,37 @@ const WHITE = [0.78, 0.76, 0.7],
     [0.06, 0.1, 0.2],
     [0.55, 0.52, 0.45],
   ];
+// Mouldings seen from the side: how far out and how high, in metres.
+const CORNICE = [
+    [0.03, -0.52],
+    [0.07, -0.52],
+    [0.07, -0.46],
+    [0.04, -0.43],
+    [0.04, -0.2],
+    [0.1, -0.16],
+    [0.13, -0.11],
+    [0.27, -0.1],
+    [0.27, -0.05],
+    [0.33, 0],
+    [0.33, 0.03],
+    [0, 0.06],
+  ],
+  GUTTER = [
+    [0.02, -0.2],
+    [0.05, -0.2],
+    [0.06, -0.14],
+    [0.15, -0.12],
+    [0.18, -0.02],
+    [0.18, 0.03],
+    [0.01, 0.03],
+  ],
+  BAND = [
+    [0.01, -0.07],
+    [0.05, -0.04],
+    [0.08, 0.02],
+    [0.08, 0.05],
+    [0.01, 0.08],
+  ];
 /** Shape of a cell with a name in src/render/signs.js, and how much of it is left free around the letters. */
 export const CELL = 6;
 
@@ -107,6 +138,15 @@ export function dress(T, S, g, emitBrick, shops = []) {
       const o = P(u0, v0, d0);
       T.box(o, add(P(u1, v0, d0), o, -1), [0, v1 - v0, 0], add(P(u0, v0, d1), o, -1), c);
     },
+    // a moulding: a profile [out, up] from low to high, drawn out along the front
+    mould = (u0, u1, y, line, c) => {
+      for (let i = 0; i + 1 < line.length; i++) {
+        const [[a, p], [b, q]] = [line[i], line[i + 1]];
+        T.face([P(u0, y + p, a), P(u1, y + p, a), P(u1, y + q, b), P(u0, y + q, b)], c);
+      }
+      T.face([...line.map(([d, v]) => P(u1, y + v, d)), P(u1, y + line[0][1], 0)].reverse(), c);
+      T.face([...line.map(([d, v]) => P(u0, y + v, d)), P(u0, y + line[0][1], 0)], c);
+    },
     out = { terrace: [] };
   if (H <= 0 || W < 2.6 || S.style > 2 || !g.L) return out;
   const top = base + H,
@@ -118,11 +158,10 @@ export function dress(T, S, g, emitBrick, shops = []) {
   if (flat) {
     const grand = old && r(1) < 0.72;
     if (grand) {
-      box(-0.02, W + 0.02, top - 0.42, top - 0.14, 0.01, 0.1, WHITE);
-      box(-0.05, W + 0.05, top - 0.14, top + 0.02, 0.01, 0.3, WHITE);
+      mould(-0.05, W + 0.05, top, CORNICE, WHITE);
       if (street && r(2) < 0.5)
-        for (let u = 0.35; u < W - 0.2; u += bw / 2) box(u - 0.06, u + 0.06, top - 0.34, top - 0.14, 0.1, 0.24, WHITE);
-    } else if (S.style < 2) box(-0.02, W + 0.02, top - 0.12, top + 0.03, 0.01, 0.17, old ? WHITE : ZINC);
+        for (let u = 0.35; u < W - 0.2; u += bw / 2) box(u - 0.06, u + 0.06, top - 0.33, top - 0.12, 0.04, 0.25, WHITE);
+    } else if (S.style < 2) mould(-0.02, W + 0.02, top, GUTTER, old ? WHITE : ZINC);
     else box(0, W, top - 0.06, top + 0.05, -0.02, 0.05, ZINC);
   }
   if (S.piers && H > 8) {
@@ -162,6 +201,9 @@ export function dress(T, S, g, emitBrick, shops = []) {
       }
     }
   }
+  // a string course between the ground floor and the rest
+  if (old && !(use > 0 && use < 3) && L.floors > 1 && r(25) < 0.4)
+    mould(0, W, base + L.gfh - 0.04, BAND, S.plaster ? S.wall.map(v => Math.min(0.85, v * 1.06)) : STONE);
   const doorU = off + (L.door + 0.5) * bw;
   if (!use || use == 3) {
     // a stone step, and over the door of a town house a small hood

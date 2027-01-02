@@ -194,7 +194,7 @@ export function finishWalls(S, B, ground, gate = () => null) {
       // what is behind it: 0 a house, 1 a shop, 2 a cafe, 3 an office. Where nobody told, some old houses are a shop
       use = street ? (S.use ?? ((S.seed * 31.7) % 1 > 0.6 && S.style < 2 ? 1 : 0)) : 0;
     const st = S.style + (street ? 16 : 0) + use * 32 + (S.plaster ? 128 : 0),
-      L = H > 0 && S.style < 3 ? layout(W, H, S, S.panes?.(at(u0 + W / 2), n, W, H, street) ?? null) : null;
+      L = H > 0 && S.style < 3 ? layout(W, H, S, S.panes?.(at(u0 + W / 2), n, W, H, street) || null) : null;
     S.groups?.push({
       W,
       H,

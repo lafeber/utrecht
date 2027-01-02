@@ -47,13 +47,3 @@ export const joinery = patch(
     attrs: 'attribute vec2 aAnc;',
   },
 );
-
-export const joineryDepth = new THREE.MeshDepthMaterial();
-joineryDepth.onBeforeCompile = s => {
-  s.vertexShader = s.vertexShader
-    .replace(
-      '#include <common>',
-      '#include <common>\nattribute vec2 aAnc;attribute float aPart;attribute vec4 aPa,aPb;',
-    )
-    .replace('#include <begin_vertex>', `#include <begin_vertex>\n${FIT}`);
-};

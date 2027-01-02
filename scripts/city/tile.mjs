@@ -56,8 +56,8 @@ function species(x, y) {
 }
 const ARCADE = 4.5; // metres a house may reach out over the pavement; what goes on further is a cellar below the street
 
-/** photos: see photo.mjs; uses: what buildings are for, by the number of the building; walls: see walls.mjs. */
-export function bake(dir, tx, ty, photos = null, uses = null, shops = null, walls = null) {
+/** photos: see photo.mjs; uses: what buildings are for, by the number of the building; walls, panes: see walls.mjs and panes.mjs. */
+export function bake(dir, tx, ty, photos = null, uses = null, shops = null, walls = null, panes = null) {
   const g = gather(dir, tx, ty);
   if (!g.own) return null;
   const t = terrain(g),
@@ -740,6 +740,8 @@ export function bake(dir, tx, ty, photos = null, uses = null, shops = null, wall
     S.church = f.id.endsWith(DOMKERK);
     S.shops = here[k];
     S.pand = pand;
+    if (panes && !under)
+      S.panes = ([px, pz], n, W, H, street) => street && panes.of(pand, px + g.cx, g.cy - pz, W, H, S.year, S.seed);
     if (uses) S.use = useOf(S.shops) ?? uses.get(pand) ?? 0;
     if (photos) {
       const px = [[], []];

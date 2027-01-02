@@ -68,7 +68,7 @@ def boxes(flat, f):
         y = net(**x)
     got = read.post_process_grounded_object_detection(y, x.input_ids, threshold=0.22, text_threshold=0.2, target_sizes=[im.size[::-1]])[0]
     res = []
-    for (a, b, c, d), score, what in zip(got["boxes"].tolist(), got["scores"].tolist(), got.get("text_labels", got["labels"])):
+    for (a, c, b, d), score, what in zip(got["boxes"].tolist(), got["scores"].tolist(), got.get("text_labels", got["labels"])):
         a, b, c, d = (int(round(v)) for v in (a, b, c, d))
         t, g = max(2, PX // 12), 1
         ring = np.concatenate(

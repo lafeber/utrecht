@@ -49,8 +49,9 @@ export function layout(W, H, { style, seed, year = 1900 }, seen = null) {
           : r < 0.8
             ? 1
             : 2;
-  L.frame =
-    seen?.frame ?? (mo ? (part(seed, 9.1) > 0.55 ? 3 : part(seed, 9.1) > 0.45 ? 5 : 0) : part(seed, 9.1) < 0.7 ? 0 : 1);
+  // in photos four out of five frames are white
+  const c = part(seed, 9.1);
+  L.frame = seen?.frame ?? (c < (mo ? 0.62 : 0.84) ? 0 : c < (mo ? 0.66 : 0.9) ? 1 : c < 0.94 ? (mo ? 5 : 2) : 3);
   const d = part(seed, 3.7);
   L.paint = seen?.paint ?? (d < 0.42 ? 2 : d < 0.58 ? 7 : d < 0.72 ? 6 : d < 0.84 ? 3 : d < 0.93 ? 4 : 0);
   return L;
